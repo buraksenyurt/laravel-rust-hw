@@ -123,3 +123,41 @@ set DATABASE_URL=
 ```
 
 ![laravel hello 07](./docs/images/laravel_hello_07.png)
+
+---
+
+## Yeni Bir Migration
+
+Projeye "Okurun Seyir Defteri" adını verdim. Kısaca satır aralarını çizdiğim kitaplardan çeşitli notları basitçe yöneteceğimi bir uygulama. Büyük ihtimalle kullanmayacağım ama Laravel Rust için iyi bir örnek teşkil edeceğini düşünüyorum. Önce migration dosyasını oluşturalım.
+
+```bash
+laravel make:migration create_books_table
+```
+
+Bunun üzerine `database/migrations` klasöründe zaman damgalı bir migration dosyası oluşacaktır *(`2026_12_08_200134_create_books_table.rs` gibi mesela)*. Bu dosyayı açıp `books` tablosunun şemasını tanımlayabiliriz. Pek tabii bu bir Rust dosyası.
+
+```rust
+use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("books", |table| {
+            table.id();
+            table.string("title");
+            table.string("author");
+            table.date("discussed_on");
+            table.text("notes").nullable();
+            table.timestamps();
+        })
+        .await
+}
+```
+
+Artık migration planını çalıştırıp durumunu kontrol edebiliriz.
+
+```bash
+laravel migrate
+laravel migrate:status
+```
+
+![laravel hello 08](./docs/images/laravel_hello_08.png)
