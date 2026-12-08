@@ -101,3 +101,25 @@ laravel route:list
 ![laravel hello 05](./docs/images/laravel_hello_05.png)
 
 ---
+
+## Milyon Dolarlık Hata
+
+Şaka şaka... O kadar değil. Tabii günümüz aceleciliği sebebiyle yukarıdaki değişiklikler sonrası hemen kodları repoya pushladım. Proje şablonu CI hattı için bir akışla birlikte geliyor *(Bakınız [`.github/workflows/ci.yml`](.github/workflows/ci.yml))* Ancak CI hattında çalışan bir test ilk adımda patlayı verdi. Bunun sebebi, CI ortamında SQLite veritabanı dosyasının bulunmaması ve dolayısıyla migration işleminin başarısız olmasıydı. O yüzden YAML dosyasında bir değişiklik yapmam gerekti.
+
+![laravel hello 06](./docs/images/laravel_hello_06.png)
+
+Bu durumda yerel ortamda SQLite veritabanı ile remote' ta ise Postgresql ile devam edebiliriz diye düşündüm ki bu oldukça mantıklı bir yaklaşım. O yüzden `cargo.toml` dosyasında `database-postgres` özelliğini tekrar ekledim. Tabii local'de postgresql ile test etmek de mümkün. Hemen docker üzerinde ayağa kaldırıp kullanabiliriz *(Yoksa Postgresql'e doğru mu gidiyoruz?)*
+
+```bash
+# Docker üzerinde Postgresql servisini ayağa kaldıralım
+# 5432'yi kullanan başka bir container' ım olduğu için değiştirdim
+docker run --name seyir-pg -e POSTGRES_PASSWORD=password -e POSTGRES_DB=laravel -p 5435:5432 -d postgres:18-alpine
+# Environment değişkenlerini ayarlayalım
+set DATABASE_URL=postgres://postgres:password@127.0.0.1:5435/laravel
+# Testleri tekrar başlatalım
+cargo test
+# Environment'i eski haline getirelim
+set DATABASE_URL=
+```
+
+![laravel hello 07](./docs/images/laravel_hello_07.png)
