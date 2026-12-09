@@ -253,3 +253,92 @@ laravel db:seed books
 ![laravel hello 10](./docs/images/laravel_hello_10.png)
 
 ---
+
+## Handler, route ve React sayfasının Geliştirilmesi
+
+Kitaplarla ilgili başlangıç sayfasına gelindiğinde *(yani index diyelim)* bu işi ele alacak handler veri yapısını yazarak işe başlıyoruz. Yeri hazır; `src/http/handlers` altına `books.rs` ismiyle kaydedebiliriz.
+
+```rust
+use laravel::inertia::{self, Page, props};
+
+use crate::models::Book;
+
+pub async fn index() -> laravel::Result<Page> {
+    let books = Book::query().order_by(Book::discussed_on.desc()).get().await?;
+
+    Ok(inertia::render("Books/Index", props! { books }))
+}
+
+```
+
+Ardından `src/routes/web.rs` dosyasına gelip kitapların için bir route tanımı ekleyeceğiz.
+
+```rust
+use laravel::http::middleware::PreventRequestForgery;
+use laravel::prelude::*;
+
+use crate::http::handlers::{books, welcome};
+
+pub fn routes(route: &mut Router) {
+    route.get("/", welcome::show);
+    route.get("books", books::index); // Burayı ekledik, diğerleri vardı.
+
+    route
+        .fallback(async || laravel::abort(404))
+        .without_middleware::<PreventRequestForgery>();
+}
+```
+
+Dolayısıyla `/books` URL'sine gidildiğinde `books::index` handler'ı çalışacak ve kitapların listelendiği sayfa render edilecektir. Render edilecek react sayfasını da `resources/js/Pages/Books/Index.jsx` olarak oluşturmalıyız.
+
+```tsx
+import { Head, usePage } from '@inertiajs/react';
+
+type Book = {
+    id: number;
+    title: string;
+    author: string;
+    discussed_on: string;
+    notes: string | null;
+};
+
+export default function Index({ books }: { books: Book[] }) {
+    const { name } = usePage<{ name: string }>().props;
+
+    return (
+        <>
+            <Head title="Kitaplar" />
+            <main>
+                <h1>{name}</h1>
+                <ul>
+                    {books.map((book) => (
+                        <li key={book.id}>
+                            <p>{book.title}</p>
+                            <p>
+                                {book.author} · {new Date(book.discussed_on).toLocaleDateString('tr-TR')}
+                            </p>
+                            {book.notes && <p>{book.notes}</p>}
+                        </li>
+                    ))}
+                </ul>
+            </main>
+        </>
+    );
+}
+```
+
+Şimdi uygulamamızı yerelde çalıştıralım ve `localhost:8000/books` adresine giderek kitapların listelendiği sayfayı görüntüleyelim. Hatta ayrı bir terminal açıp `route:list` çıktısına da bir bakalım.
+
+```bash
+# Çalıştırmak için
+laravel dev
+
+# Route listesini görmek için (Ayrı bir terminalden)
+laravel route:list
+```
+
+![laravel hello 11 books route](./docs/images/laravel_hello_11.png)
+
+Tasarıma aldırmayın, kolayca css giyidirp daha janjanlı bir hale getirebiliriz veya ajandan rica edebiliriz :D Benim gibi frontend bilmezler için yeterli olacaktır.
+
+---
