@@ -342,3 +342,27 @@ laravel route:list
 Tasarıma aldırmayın, kolayca css giyidirp daha janjanlı bir hale getirebiliriz veya ajandan rica edebiliriz :D Benim gibi frontend bilmezler için yeterli olacaktır.
 
 ---
+
+## Titizlik
+
+Laravel' in Rust ekosistemi ile buluşması birçok katı kuralı da beraberinde getiriyor. Hazır şablonda kodun formatlı yazılması bile CI hattında yer alan varsayılan adımlar arasında. Bu nedenle bazı sorunlar yaşamadım değil. Örneğin rust tarafındaki kod formatının bozuk olması sebebiyle aşağıdaki hatayı aldım.
+
+![laravel hello 12 rust format error](./docs/images/laravel_hello_12.png)
+
+Ve hatta bunu düzelttikten sonra react tarafı için de benzer bir tanesini.
+
+![laravel hello 13 react error](./docs/images/laravel_hello_13.png)
+
+Bu nedenle release çıkmadan önce local ortamda da formatlama işlemlerini çalıştırmakta yarar olabilir. IDE destekliyorsa sorun yok zaten.
+
+```bash
+# Proje klasöründeyken (Bunlar zaten CI tarafının yapacağı kontroller)
+# Local ortamda da çalıştırmakta fayda var
+cargo fmt
+cargo clippy --all-targets -- -D warnings
+npm run types:check
+# format düzenlemesini de kontrole dahil edebiliriz
+npm run check:fix
+```
+
+---
