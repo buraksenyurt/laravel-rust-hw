@@ -1,4 +1,4 @@
-import { Head, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 
 type Book = {
     id: number;
@@ -9,13 +9,22 @@ type Book = {
 };
 
 export default function Index({ books }: { books: Book[] }) {
-    const { name } = usePage<{ name: string }>().props;
+    const { props, flash } = usePage<{ name: string }>();
+    const { name } = props;
 
     return (
         <>
             <Head title="Kitaplar" />
             <main className="mx-auto max-w-2xl p-8">
                 <h1 className="mb-6 text-3xl font-semibold">{name}</h1>
+                {typeof flash.toast === 'string' && (
+                    <p role="status" className="mb-4 rounded bg-green-100 p-3 text-green-800">
+                        {flash.toast}
+                    </p>
+                )}
+                <Link href="/books/create" className="mb-6 inline-block underline">
+                    + Kitap ekle
+                </Link>
                 <ul className="flex flex-col gap-4">
                     {books.map((book) => (
                         <li key={book.id} className="rounded-lg border border-black/10 p-4">
