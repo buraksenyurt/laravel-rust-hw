@@ -10,7 +10,7 @@ Her şey her şeyin rust ile yeniden yazılmaya başlaması ile başladı :) Bu 
 Teknik olarak öne çıkan yanları da var elbette;
 
 - Her şeyden önce rust'ın katı derleme ve bellek güvenliği kurallarını uyguluyor.
-- Sadece `#[model]` trait' ile işaretlenmiş düz bir struct ORM modeli haline gelebiliyor. Sütunlar tip güvenli olacağından örneğin bir `i32` sütununa string atamaya çalıştığınızda derleme zamanı hatası almamız çok olası.
+- Sadece `#[model]` makrosu ile işaretlenmiş düz bir struct ORM modeli haline gelebiliyor. Sütunlar tip güvenli olacağından örneğin bir `i32` sütununa string atamaya çalıştığınızda derleme zamanı hatası almamız çok olası.
 - Doğrulama *(validation)* işlemi de aslında bir tip olarak tanımlanabiliyor. Form'dan gelen bir veriyi temsil eden struct'ı `#[validate(anyone)]` attribute'u ile işaretleyerek doğrulama kontrollerine sokabiliriz. Alanları da validate attribute'u ile işaretleyerek gerekli doğrulama kurallarını uygulatabiliriz.
 - Kalıcı workflow'lar kullanabiliyoruz. Örneğin yeni bir aboneye hoş geldin e-postası göndermek, bir adım için 5 gün beklemek, herhangi bir koşul gerçekleştiğinde başka bir adımı tetiklemek gibi takvime dayalı işleri asenkron modda yürütebiliyoruz. Bunlar kaşıcı olarak da saklanıyorlar.
 
@@ -29,7 +29,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 irm https://laravel.com/install.ps1 | iex
 ```
 
-2. Laravel cli yüklendikten sonra yeni bir proje oluşturuyoruz.
+1. Laravel cli yüklendikten sonra yeni bir proje oluşturuyoruz.
 
 ```bash
 laravel new hello-world --rust
@@ -37,7 +37,7 @@ laravel new hello-world --rust
 
 ![laravel hello 00](./docs/images/laravel_hello_00.png)
 
-3. Veritabanını ayarlayalım
+1. Veritabanını ayarlayalım
 
 Laravel ilk kurulumda otomatik olarak postgresql kullanacak şekilde ayarlanıyor. Ben daha hafif bir veritabanı olan SQLite kullanmayı tercih ediyorum. Bunun için iki yerde değişiklik yapmak lazım. Birisi `cargo.toml` dosyasındaki `database-postgres` küfesini `database-sqlite` ile değiştirmek, diğeri ise `.env` dosyasındaki ilgili değerleri ayarlamak.
 
@@ -57,7 +57,7 @@ DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc
 
 Dolayısıyla artık uygulamanın kendisi `storage/app/database.sqlite` dosyasını kullanacak şekilde ayarlanmış oluyor.
 
-4. Migration
+1. Migration
 
 Artık veritabanı ayarlarımız SQLite olacak şekilde yapıldığına göre, migration işlemlerini gerçekleştirebiliriz. Komut oldukça basit. Proje klasöründe aşağıdaki terminal komutunu çalıştırmak yeterli.
 
@@ -70,7 +70,7 @@ laravel migrate
 
 Migration işlemi otomatik olarak users, cache, jobs ve diğer gerekli tabloları oluşturur. Laravel özünde web uygulamaları için gerekli olan temel birçok işlev barındırır. Scheduler, auth, queue ve cache gibi. Dolayısıyla bunlarla ilgili tablolarda da otomatik olarak üretilmiş olur.
 
-5. Uygulamayı çalıştırma
+1. Uygulamayı çalıştırma
 
 Artık veritabanı ayarlarımız ve migration işlemlerimiz tamamlandığına göre, uygulamayı çalıştırabiliriz. Proje klasöründe aşağıdaki terminal komutunu ile uygulamayı development modunda çalıştırabiliriz.
 
@@ -161,3 +161,95 @@ laravel migrate:status
 ```
 
 ![laravel hello 08](./docs/images/laravel_hello_08.png)
+
+---
+
+## Model Yapısının Eklenmesi
+
+`books` tablosuna karşılık gelecek model yağısını oluşturmak için `models` klasörüne *(ki hazır olarak gelir)* bir struct ekleyip `#[model]` direktifi ile işaretlemek yeterli olacaktır.
+
+```rust
+use laravel::model::Model;
+
+#[model(table = "books")]
+pub struct Book {
+    pub id: i64,
+    pub title: String,
+    pub author: String,
+    pub discussed_on: chrono::NaiveDate,
+    pub notes: Option<String>,
+    pub created_at: chrono::NaiveDateTime,
+    pub updated_at: chrono::NaiveDateTime,
+}
+```
+
+, yeterli olacaktır derken rust'ın modüle yapısı gereği bunu models klasöründeki `mod.rs` dosyasına eklemeyi unutmamak gerekir. Örneğin:
+
+```rust
+mod book;
+mod user;
+
+pub use book::Book;
+pub use user::{User, UserFactory};
+```
+
+Tablo adı struct adından türetilir. Yani Book -> books şeklinde değerlendirilir. SQL'deki date sütunu Rust'ta `civil::Date` olarak karşılanır. NULL olabilen sütunlar `Option<T>` türü ile yazılır. `#[model]` makrosu serileştirme işini kendisi üstlenir, bu yüzden modeli doğrudan React'e prop olarak gönderebiliriz.
+
+## Tohumları Ekelim *(Seeder)*
+
+Projeye örnek veriler eklemek için seeder dosyalarını kullanabiliriz. Bunlar `database/seeders/` klasörüde kümelenebilirler. Örneğin birkaç kitapla ilgili veri girişi için buraya `books.rs` dosyasını ekleyebiliriz. Seeder dosyaları async fonksiyonlar olarak tanımlanır ve `#[seeder]` makrosu ile işaretlenirler.
+
+```bash
+use laravel::db::seeder;
+use laravel::model::create;
+use laravel::time::civil;
+
+use crate::models::Book;
+
+#[seeder]
+pub async fn books() -> laravel::Result<()> {
+    create!([
+        Book {
+            title: "Tutunamayanlar",
+            author: "Oğuz Atay",
+            discussed_on: civil::date(2026, 9, 12)
+        },
+        Book {
+            title: "İnce Memed",
+            author: "Yaşar Kemal",
+            discussed_on: civil::date(2026, 11, 14),
+            notes: "Çukurova betimlemeleri uzun uzun konuşuldu.",
+        },
+    ])
+    .await?;
+
+    Ok(())
+}
+```
+
+Burası da bir rust modülü olduğu için `mod.rs` dosyasına seed fonksiyonunu eklemeyi unutmamak gerekiyor.
+
+```rust
+mod books;
+
+pub use books::books;
+```
+
+`create` makrosu ile ilgili önemli bir detayı da vurgulayalım. Bu makro zorunlu alanları derleme zamanında denetler. Yani bir kaydı oluştururken gerekli alanlardan herhangi biri eksikse derleme hatası alırsınız. Bu sayede veritabanına eksik veri gitmesini önlemiş olursunuz. Denemek için herhangi bir veri satırındaki author alanını yorum satırı yapalım ve projeyi derleyelim.
+
+```bash
+cargo build
+```
+
+![laravel hello 09](./docs/images/laravel_hello_09.png)
+
+Satırı düzeltip devam edebiliriz. Şimdi seed işlemini nasıl işleteceğimize bakalım. Bu arada migration planını çalıştırmayı unuttuysak burada hata almamız muhtemeldir.
+
+```bash
+# proje klasöründeyken
+laravel db:seed books
+```
+
+![laravel hello 10](./docs/images/laravel_hello_10.png)
+
+---
