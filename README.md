@@ -128,7 +128,7 @@ set DATABASE_URL=
 
 ## Yeni Bir Migration
 
-Projeye "Okurun Seyir Defteri" adını verdim. Kısaca satır aralarını çizdiğim kitaplardan çeşitli notları basitçe yöneteceğimi bir uygulama. Büyük ihtimalle kullanmayacağım ama Laravel Rust için iyi bir örnek teşkil edeceğini düşünüyorum. Önce migration dosyasını oluşturalım.
+Projeye "Okurun Seyir Defteri" adını verdim. Kısaca satır aralarını çizdiğim kitaplardan çeşitli notları basitçe yöneteceğim bir tartışma uygulaması. Büyük ihtimalle kullanmayacağım ama Laravel Rust için iyi bir örnek teşkil edeceğini düşünüyorum. Önce migration dosyasını oluşturalım.
 
 ```bash
 laravel make:migration create_books_table
@@ -137,7 +137,7 @@ laravel make:migration create_books_table
 Bunun üzerine `database/migrations` klasöründe zaman damgalı bir migration dosyası oluşacaktır *(`2026_12_08_200134_create_books_table.rs` gibi mesela)*. Bu dosyayı açıp `books` tablosunun şemasını tanımlayabiliriz. Pek tabii bu bir Rust dosyası.
 
 ```rust
-use laravel::db::Transaction;
+use laravel::db::AnyTransaction;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -169,17 +169,18 @@ laravel migrate:status
 `books` tablosuna karşılık gelecek model yağısını oluşturmak için `models` klasörüne *(ki hazır olarak gelir)* bir struct ekleyip `#[model]` direktifi ile işaretlemek yeterli olacaktır.
 
 ```rust
-use laravel::model::Model;
+use laravel::model::model;
+use laravel::time::{Timestamp, civil::Date};
 
-#[model(table = "books")]
+#[model]
 pub struct Book {
     pub id: i64,
     pub title: String,
     pub author: String,
-    pub discussed_on: chrono::NaiveDate,
+    pub discussed_on: Date,
     pub notes: Option<String>,
-    pub created_at: chrono::NaiveDateTime,
-    pub updated_at: chrono::NaiveDateTime,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 ```
 
@@ -199,7 +200,7 @@ Tablo adı struct adından türetilir. Yani Book -> books şeklinde değerlendir
 
 Projeye örnek veriler eklemek için seeder dosyalarını kullanabiliriz. Bunlar `database/seeders/` klasörüde kümelenebilirler. Örneğin birkaç kitapla ilgili veri girişi için buraya `books.rs` dosyasını ekleyebiliriz. Seeder dosyaları async fonksiyonlar olarak tanımlanır ve `#[seeder]` makrosu ile işaretlenirler.
 
-```bash
+```rust
 use laravel::db::seeder;
 use laravel::model::create;
 use laravel::time::civil;
@@ -366,3 +367,238 @@ npm run check:fix
 ```
 
 ---
+
+## Formu Kim Gönderebilir?
+
+Laravel for Rust'ta doğrulama bir tiptir ve formun kimin gönderebileceğinin derleme zamanında zorunlu tutulması mümkündür. Bu aslında PHP Laravel'deki FormRequest mantığının tip güvenli bir versiyonudur diyebiliriz. Ama nasıl bir şey örnekle görmeye çalışalım.
+
+Öncelikle handlers klasöründeki books veri yapısını aşağıdaki gibi değiştirelim.
+
+```rust
+use laravel::inertia::{self, Page, props};
+use laravel::model::create;
+use laravel::prelude::*;
+use laravel::time::civil::Date;
+
+use crate::models::Book;
+
+#[laravel::input(fills = Book)]
+#[validate(anyone)]
+pub struct StoreBook {
+    #[validate(
+        required.message(":Attribute boş bırakılamaz."),
+        max_length(255).message(":Attribute en fazla :max karakter olabilir."),
+        label = "Kitap adı",
+    )]
+    title: String,
+
+    #[validate(
+        required.message(":Attribute boş bırakılamaz."),
+        max_length(255).message(":Attribute en fazla :max karakter olabilir."),
+        label = "Yazar",
+    )]
+    author: String,
+
+    #[validate(
+        required.message(":Attribute boş bırakılamaz."),
+        today_or_before.message(":Attribute ileri bir tarih olamaz."),
+        invalid = "Geçerli bir tarih girin.",
+        label = "Konuşulma tarihi",
+    )]
+    discussed_on: Date,
+
+    #[validate(max_length(2000).message(":Attribute en fazla :max karakter olabilir."), label = "Notlar")]
+    notes: Option<String>,
+}
+
+pub async fn index() -> laravel::Result<Page> {
+    let books = Book::query().order_by(Book::discussed_on.desc()).get().await?;
+
+    Ok(inertia::render("Books/Index", props! { books }))
+}
+
+pub async fn create() -> Page {
+    inertia::render("Books/Create", props! {})
+}
+
+pub async fn store(Valid(form): Valid<StoreBook>) -> laravel::Result<Redirect> {
+    create!(Book { ..form }).await?;
+
+    inertia::flash("toast", "Kitap deftere eklendi.")?;
+
+    Ok(redirect!(index))
+}
+```
+
+Bunun üzerine biraz konuşmamız lazım. Önemli şeyler var.
+
+StoreBook isimli yeni bir veri yapımız var ancak dikkat edileceği üzere bazı makrolar ile işaretlenmiş durumda. Özellikle `#[laravel::input(fills = Book)]` makrosu, bu veri yapısının Book modelini doldurmak için kullanılacağını belirtiyor. `#[validate(anyone)]` makrosu ise formun herhangi bir kullanıcı tarafından gönderilebileceğini ifade ediyor. Tabii bir takım doğrulama kurallarını da StoreBook alanlarında kullanıyoruz. Diğer yandan create ve store isimli iki handler fonksiyonu daha ekledik. `create` makrosu yine derleme zamanı için garantiler sağlıyor. Yani derleme zamanında sütunları kontrol ediyor.
+
+Tabii yeni handler fonksiyonlarını da router'a eklememiz lazım. Bu nedenl `src/routes/web.rs` dosyasını da güncellemeliyiz.
+
+```rust
+use laravel::http::middleware::PreventRequestForgery;
+use laravel::prelude::*;
+
+use crate::http::handlers::{books, welcome};
+
+pub fn routes(route: &mut Router) {
+    route.get("/", welcome::show);
+    route.get("books", books::index); // Burayı ekledik, diğerleri vardı.
+    route.get("books/create", books::create);
+    route.post("books", books::store);
+
+    route
+        .fallback(async || laravel::abort(404))
+        .without_middleware::<PreventRequestForgery>();
+}
+```
+
+---
+
+## Deney *(anyone'u kaldıralım)*
+
+İşte şimdi kayda değer bir noktaya varacağımızı hissediyorum. StoreBook veri yapısındaki `#[validate(anyone)]` makrosunu kaldıralım ve kodu derleyelim.
+
+![laravel hello 14](./docs/images/laravel_hello_14.png)
+
+Ta taa! Görüldüğü üzere form verisini ifade eden veri yapısının kendisi aslında rust derleyicisi tarafında da doğrulanıyor ve güvence altına alınıyor. `anoyone` yerine kullanabileceğimiz iki seçenek daha var dokümantasyona göre. `authenticated`, giriş yapmış kullanıcılar için geçerli olurken, `authorize` da belirli bir yetki fonksiyonu veya policy ile doğrulama yapmamıza olanak tanıyor.
+
+---
+
+## Form Sayfası
+
+Tabi sonuç itibariyle kitaplarla ilgili notları gireceğimi bir veri giriş ekranı olmasında yarar var. Bu sefer hiç uğraşmadım ve stilleri ile birlikte bunu otomatik modda çalışan copilot'a bıraktım. Aşağıdaki gibi bir sayfa oluşturdu. *(Konum, `resources/js/Pages/Books/Create.tsx`)*
+
+```tsx
+import { Form, Head, Link } from '@inertiajs/react';
+
+export default function Create() {
+    return (
+        <>
+            <Head title="Kitap Ekle" />
+            <main className="mx-auto max-w-2xl p-8">
+                <h1 className="mb-6 text-2xl font-semibold">Kitap Ekle</h1>
+
+                <Form action="/books" method="post" className="flex flex-col gap-4">
+                    {({ errors, processing }) => (
+                        <>
+                            <label className="flex flex-col gap-1">
+                                Kitap adı
+                                <input name="title" className="rounded border p-2" />
+                                {errors.title && <span className="text-sm text-red-600">{errors.title}</span>}
+                            </label>
+
+                            <label className="flex flex-col gap-1">
+                                Yazar
+                                <input name="author" className="rounded border p-2" />
+                                {errors.author && <span className="text-sm text-red-600">{errors.author}</span>}
+                            </label>
+
+                            <label className="flex flex-col gap-1">
+                                Konuşulma tarihi
+                                <input type="date" name="discussed_on" className="rounded border p-2" />
+                                {errors.discussed_on && (
+                                    <span className="text-sm text-red-600">{errors.discussed_on}</span>
+                                )}
+                            </label>
+
+                            <label className="flex flex-col gap-1">
+                                Notlar
+                                <textarea name="notes" rows={4} className="rounded border p-2" />
+                                {errors.notes && <span className="text-sm text-red-600">{errors.notes}</span>}
+                            </label>
+
+                            <div className="flex items-center gap-4">
+                                <button type="submit" disabled={processing} className="rounded bg-black px-4 py-2 text-white">
+                                    Kaydet
+                                </button>
+                                <Link href="/books" className="text-sm underline">
+                                    Vazgeç
+                                </Link>
+                            </div>
+                        </>
+                    )}
+                </Form>
+            </main>
+        </>
+    );
+}
+```
+
+Listeleme için de kullandığımız Index sayfasında da bazı değişikliler yapacağız. *(Yani `resources/js/pages/Books/Index.tsx` dosyasında)* Import bildirimine Link modülünün eklenmesi, flash bilgisinin okunması ve create sayfasına yönlendiren bir link eklenmesi. Tam halini yine de paylaşayım *(Stilleri otomatik modda copilot tamamladı)*
+
+```tsx
+import { Head, Link, usePage } from '@inertiajs/react';
+
+type Book = {
+    id: number;
+    title: string;
+    author: string;
+    discussed_on: string;
+    notes: string | null;
+};
+
+export default function Index({ books }: { books: Book[] }) {
+    const { props, flash } = usePage<{ name: string }>();
+    const { name } = props;
+
+    return (
+        <>
+            <Head title="Kitaplar" />
+            <main className="mx-auto max-w-2xl p-8">
+                <h1 className="mb-6 text-3xl font-semibold">{name}</h1>
+                {typeof flash.toast === 'string' && (
+                    <p role="status" className="mb-4 rounded bg-green-100 p-3 text-green-800">
+                        {flash.toast}
+                    </p>
+                )}
+                <Link href="/books/create" className="mb-6 inline-block underline">
+                    + Kitap ekle
+                </Link>
+                <ul className="flex flex-col gap-4">
+                    {books.map((book) => (
+                        <li key={book.id} className="rounded-lg border border-black/10 p-4">
+                            <p className="text-lg font-medium">{book.title}</p>
+                            <p className="text-sm text-gray-600">
+                                {book.author} · {new Date(book.discussed_on).toLocaleDateString('tr-TR')}
+                            </p>
+                            {book.notes && <p className="mt-2 text-sm">{book.notes}</p>}
+                        </li>
+                    ))}
+                </ul>
+            </main>
+        </>
+    );
+}
+```
+
+Sonrasında yine build, formatlama ve test işlemlerini yapabiliriz.
+
+```bash
+cargo build
+cargo fmt
+npm run check:fix
+npm run types:check
+laravel dev
+```
+
+İlk olarak linkin gelip gelmediğine bakalım.
+
+![laravel hello 15](./docs/images/laravel_hello_15.png)
+
+Sonrasında üç farklı deneme yaptım. İlk olarak formu boş haliyle göndermeye çalıştım.
+
+![laravel hello 16](./docs/images/laravel_hello_16.png)
+
+Ardından kurala göre ileriki bir tarih seçil kayıt yapmayı denedim.
+
+![laravel hello 17](./docs/images/laravel_hello_17.png)
+
+Tabii geçerli bir veri girişi yapınca toast mesajı da görünüyor.
+
+![laravel hello 18](./docs/images/laravel_hello_18.png)
+
+---
+
+// MACERA DEVAM EDECEK
