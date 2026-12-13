@@ -796,6 +796,97 @@ set DATABASE_URL=
 
 ![laravel hello 22](./docs/images/laravel_hello_22.png)
 
+## CI'ın Gözünden Kaçmaz
+
+Az önce testleri koşturduğumuzda bir problemle karşılaşmamıştım ancak CI hattında işletilen `cargo clippy --all-targets -- -D warnings` komutu `app.get(&format!("/books/{}", book.id))` satırında hata üretti.
+
+![laravel hello 23](./docs/images/laravel_hello_23.png)
+
 ---
+
+## Kritik Bir Değişiklik Yapıyoruz
+
+Aslında `Okurun Seyir Defteri` projesi **Laravel Rust** için bir **Hello World** düzleminde olsa da hakkını vermek de gerekiyor. Şimdi kritik bir değişiklik yapacağız ve kitaplardan alıntıları ayrı bir tablo üzerinde tutuacağız. Her alıntı bir kitapla ilişkilendirilecek ve bir kitaba ait birden çok alıntı olabilecek. Çok doğal olarak bu yeni bir migration hazırlığı anlamına geliyor. Bu klasik bir kurgu aslında. Books ve quotes arasındaki ilişkiyi bir foreign key ile kuracağız. Öncelikle yeni bir migration oluşturalım.
+
+```bash
+# proje klasöründeyken
+laravel make:migration create_quotes_table
+```
+
+![laravel hello 24](./docs/images/laravel_hello_24.png)
+
+`database/migrations` klasöründe oluşan yeni rust içeriğini de aşağıdaki halde düzenleyebiliriz.
+
+```rust
+use laravel::db::AnyTransaction;
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("quotes", |table| {
+            table.id();
+            table.foreign_id("book_id").constrained().cascade_on_delete();
+            table.text("body");
+            table.integer("page").nullable();
+            table.timestamps();
+        })
+        .await
+}
+```
+
+Dikkat edileceği üzere foreign_id parametresi olarak `book_id` ifadesini kullandık. Sütun adından books tablosunun kendisi otomatik tespit edilir. `cascade_on_delete` ile bir kitap silindiğinde ona ait alıntıların da otomatik olarak silinmesi sağlanır. Migration'ı işletmek için aşağıdaki komutları çalıştırmamız yeterli.
+
+```bash
+laravel migrate
+laravel migrate:status
+```
+
+![laravel hello 25](./docs/images/laravel_hello_25.png)
+
+Veritabanı tarafında books ve quotes tabloları arasında kalıcı bir bağ oluşturduk. Bunu kod tarafında da teşkil etmeliyiz. Öncelikle alıntılar için gerekli model nesnemizi oluşturalım. `src/models/quote.rs` dosyasını oluşturup aşağıdaki gibi düzenleyebiliriz. *(`mod.rs` içinde gerekli modül bildirimlerini eklemeyi unutmayalım)*
+
+```rust
+use laravel::model::{BelongsTo, model};
+use laravel::time::Timestamp;
+
+use crate::models::Book;
+
+#[model]
+pub struct Quote {
+    pub id: i64,
+    pub book_id: i64,
+    pub body: String,
+    pub page: Option<i64>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub book: BelongsTo<Book>,
+}
+```
+
+Burada dikkat edeceğimiz kısım `belongs_to` makrosu ile işaretlenmiş olan **book** alanı. **Quote** nesnelerinin bir **Book** nesnesine ait olduğunu belirtiyoruz. *(Tipik bir O/RM yaklaşımı)* Tabii işini diğer tarafını da ayarlamalıyız. Yani Book veri yapısını da alıntılarla ilişkilendirmeliyiz. Başka bir ifadeyle bir **Book** nesnesinin birden fazla **Quote** içerebileceğini belirtmeliyiz. Bunun için Book modeline `has_many` ilişkisini eklememiz gerekir. `src/models/book.rs` dosyasını aşağıdaki hale getirelim.
+
+```rust
+use laravel::model::{HasMany, model};
+use laravel::time::{Timestamp, civil::Date};
+
+use crate::models::Quote;
+
+#[model]
+pub struct Book {
+    pub id: i64,
+    pub title: String,
+    pub author: String,
+    pub discussed_on: Date,
+    pub notes: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+
+    #[has_many]
+    pub quotes: HasMany<Quote>,
+}
+```
+
+**has_many** direktifinde bir parametre kullanmadık ama foreign key adını Book adından çıkardığını söyleyebiliriz, `book_id`. **belongs_to** ise field adının sonuna `_id` ekler *(book -> book_id gibi)*
 
 // MACERA DEVAM EDECEK
