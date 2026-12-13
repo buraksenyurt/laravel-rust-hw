@@ -45,11 +45,11 @@ pub async fn create() -> Page {
 }
 
 pub async fn store(Valid(form): Valid<StoreBook>) -> laravel::Result<Redirect> {
-    create!(Book { ..form }).await?;
+    let book = create!(Book { ..form }).await?;
 
     inertia::flash("toast", "Kitap deftere eklendi.")?;
 
-    Ok(redirect!(index))
+    Ok(redirect!(show, &book))
 }
 
 pub async fn show(book: Book) -> Page {

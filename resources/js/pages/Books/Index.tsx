@@ -28,7 +28,9 @@ export default function Index({ books }: { books: Book[] }) {
                 <ul className="flex flex-col gap-4">
                     {books.map((book) => (
                         <li key={book.id} className="rounded-lg border border-black/10 p-4">
-                            <p className="text-lg font-medium">{book.title}</p>
+                            <Link href={`/books/${book.id}`} className="text-lg font-medium hover:underline">
+                                {book.title}
+                            </Link>
                             <p className="text-sm text-gray-600">
                                 {book.author} · {new Date(book.discussed_on).toLocaleDateString('tr-TR')}
                             </p>
