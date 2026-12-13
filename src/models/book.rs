@@ -1,5 +1,7 @@
-use laravel::model::model;
+use laravel::model::{HasMany, model};
 use laravel::time::{Timestamp, civil::Date};
+
+use crate::models::Quote;
 
 #[model]
 pub struct Book {
@@ -10,4 +12,7 @@ pub struct Book {
     pub notes: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[has_many]
+    pub quotes: HasMany<Quote>,
 }
