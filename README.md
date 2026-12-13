@@ -601,4 +601,201 @@ Tabii geçerli bir veri girişi yapınca toast mesajı da görünüyor.
 
 ---
 
+## Route Model Binding
+
+Adres bazlı yönlendirme işine biraz daha bakalım. Bu sefer bir modele doğrudan nasıl yönlendireceğimizi ele alacağız. Öncelikle `src/http/handlers/books.rs` show isimli bir fonksiyon bir başka deyişle handler ekleyelim.
+
+```rust
+pub async fn show(book: Book) -> Page {
+    inertia::render("Books/Show", props! { book })
+}
+```
+
+Fonksiyon dikkat edileceği üzer Page türü döndürmekte. İçerisinde herhangibi veritabanı sorgusu, Option kullanımı ya da HTTP 404 için bir kontrol yok. Dümdüz bir Page dönüyor. Handler'ı kullanabilmek için pek tabii `src/routes/web.rs` de bildirimini yapmamız lazım.
+
+```rust
+use laravel::http::middleware::PreventRequestForgery;
+use laravel::prelude::*;
+
+use crate::http::handlers::{books, welcome};
+
+pub fn routes(route: &mut Router) {
+    route.get("/", welcome::show);
+    route.get("books", books::index);
+    route.get("books/create", books::create);
+    route.post("books", books::store);
+    route.get("books/{book}", books::show);
+
+    route
+        .fallback(async || laravel::abort(404))
+        .without_middleware::<PreventRequestForgery>();
+}
+```
+
+Henüz detay sayfasını yazmadık ama burada neler döndüğüne kısaca değinelim.
+
+Route'ta yer alan `{book}` parametresi, handler tarafındaki Book tipinin `snake_case` yazılmış hali. Dolayısıyla BlogPost gibi bir model söz konusu olsaydaı parametre `{blog_post}` şeklinde olmalıydı. Eğer isimlerde uyuşma olmazsa framework kaydı bulamaz.
+
+![laravel hello 20](./docs/images/laravel_hello_20.png)
+
+`books/999` gibi bir URL geldiğinde framework, `{book}` parametresine karşılık gelen Book modelini veritabanından bulup handler'a enjekte eder. Eğer kayıt bulunamazsa otomatik olarak 404 döner.
+
+![laravel hello 19](./docs/images/laravel_hello_19.png)
+
+Aslında örneğimizde get metodu için yazılımış iki `books` kökü var. Biri listeleme için `books`, diğeri detay sayfası için `books/{book}`. Framework, URL'yi çözümleyip uygun handler'ı çağırıyor.
+
+## Detay Sayfası Ekleyelim
+
+Detay sayfası aslında seçilen kitapla ilgili detayları gösterecek. `resources/js/pages/Books` dizini altında `Show.tsx` isimli bir dosya oluşturalım. İçeriği aşağıdaki gibi tasarlayabiliriz. CSS giydirmeleri ve güzelleştirmeyi Claude yaptı. Ben burada sade halini bırakmak istiyorum. Anlamamız gereken noktalar belli. Bu sayfanın kullandığı model Book tipinde tanımlanıyor. Model üzerinden gelen verinin HTML elementleri içerisinde kullanılması ise react'in temel işleyişine uygun.
+
+```tsx
+import { Head, Link, usePage } from '@inertiajs/react';
+
+type Book = {
+    id: number;
+    title: string;
+    author: string;
+    discussed_on: string;
+    notes: string | null;
+};
+
+export default function Show({ book }: { book: Book }) {
+    const { flash } = usePage();
+
+    return (
+        <>
+            <Head title={book.title} />
+            <main>
+                {typeof flash.toast === 'string' && (
+                    <p role="status">
+                        {flash.toast}
+                    </p>
+                )}
+
+                <Link href="/books">
+                    - Tüm kitaplar
+                </Link>
+
+                <h1>{book.title}</h1>
+                <p>
+                    {book.author} · {new Date(book.discussed_on).toLocaleDateString('tr-TR')}
+                </p>
+
+                {book.notes ? (
+                    <p>{book.notes}</p>
+                ) : (
+                    <p>Bu kitap için henüz not yok.</p>
+                )}
+            </main>
+        </>
+    );
+}
+```
+
+Buna ek olarak `src/http/handlers/books.rs` dosyasındaki store fonksiyonunu aşağıdaki gibi değiştirelim. Kitap eklendikten sonra kullanıcıyı detay sayfasına yönlendirecek şekilde ayarlayabiliriz.
+
+```rust
+pub async fn store(Valid(form): Valid<StoreBook>) -> laravel::Result<Redirect> {
+    let book = create!(Book { ..form }).await?;
+
+    inertia::flash("toast", "Kitap deftere eklendi.")?;
+
+    Ok(redirect!(show, &book))
+}
+```
+
+Burada dikkat çekici noktalarda birisi `redirect!` makrosunu kullandığımız yerde URL, id gibi bilgilerin yer almaması. Makro, route tanımındaki `{book}` parametresini otomatik olarak modelin anahtarı ile dolduruluyor. Şimdi yaptıklarımızı kısaca test edelim.
+
+```bash
+cargo build
+cargo fmt
+npm run check:fix
+npm run types:check
+laravel dev
+```
+
+![laravel hello 21](./docs/images/laravel_hello_21.png)
+
+---
+
+## Testler
+
+Birim testsiz olmaz. Hangi programlama dili olursa olsun eğer yazılan kodların birim testlerini yazabileceğimiz bir olanak varsa bunu kullanmak lazım. Code Coverage değerinin yüksek olması da bir yazılımın en önemli kalite göstergelerindendir. Peki neleri test edebiliriz? Örneğin yeni bir kitap eklediğimizde `/books/{}` rotasına yönlendirilip yönlendirilmediğimizi test edebiliriz. Ya da olmayan kitaplar ile ilgili detay sayfalarına gittiğimizde HTTP 404 dönüldüğünü. Son olarak eklediğimiz fonksiyonellik yeni bir kitap eklendiğinde bunu gösterdiğimiz sayfay yönlendirilmemizdi. Bunu da rust tarafındaki birim testlerle kontrol edebiliriz. Bunun için `tests` klasörüne aşağıdaki içeriğe sahip `books.rs` dosyasını ekleyerek devam edebiliriz.
+
+```rust
+use app::http::handlers::books;
+use app::models::Book;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::time::civil;
+
+#[laravel::test]
+async fn storing_a_book_redirects_to_its_page(app: Application) -> laravel::Result<()> {
+    let response = app
+        .post("/books")
+        .form([
+            ("title", "Saatleri Ayarlama Enstitüsü"),
+            ("author", "Ahmet Hamdi Tanpınar"),
+            ("discussed_on", "2026-12-01"),
+        ])
+        .await;
+
+    let book = Book::query()
+        .filter(Book::title.eq("Saatleri Ayarlama Enstitüsü"))
+        .first_or_fail()
+        .await?;
+
+    response.assert_redirect_to(route!(books::show, &book)?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_book_page_shows_the_bound_book(app: Application) -> laravel::Result<()> {
+    let book = create!(Book {
+        title: "Tutunamayanlar",
+        author: "Oğuz Atay",
+        discussed_on: civil::date(2026, 9, 12),
+    })
+    .await?;
+
+    app.get(&format!("/books/{}", book.id))
+        .await
+        .assert_inertia()
+        .component("Books/Show")
+        .equals("book.title", "Tutunamayanlar");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn unknown_or_malformed_book_ids_return_404(app: Application) {
+    app.get("/books/999999").await.assert_not_found();
+    app.get("/books/abc").await.assert_not_found();
+}
+```
+
+Burada dikkat edilmesi gereken yerlerden birisi de src klasöründe yer alan `testing.rs` dosyası. Buna göre testler kendi veritabanı kopyasında bir transaction içerisinde çalışıyor. Dolayısıyla test başlarken ortam parametrelerine göre veritabanı bağlantısı kuruluyor ve testler tamamlandığında yapılan değişiklikler geri alınıyor. Dikkat edileceğiz üzere rust tarafındaki testlerde web ortamının simülasyonu yapılabiliyor ve HTTP istekleri testler içerisinde gerçekleştirilebiliyor.
+
+Testleri koşturmak için tabii PostgreSQL örneğini ele almam gerekiyor *(CI ortamlarında bir Test Container'da kullanılabilir bana kalırsa)* O yüzden önce gerekli docker container'ı başlatacağım sonra da testleri çalıştıracağım.
+
+```bash
+# Docker container'ı başlatıyorum
+docker start seyir-pg
+# Ortam değişkenini ayarlıyorum
+set DATABASE_URL=postgres://postgres:password@127.0.0.1:5435/laravel
+
+# Tüm testleri koşturmak için aşağıdaki gibi ilerlenebilir
+cargo test
+# Sadece books ile ilgili testleri koşturmak içinse şöyle ilerlenebilir
+cargo test --test books
+
+# Ortam değişkenini temizliyorum
+set DATABASE_URL=
+```
+
+![laravel hello 22](./docs/images/laravel_hello_22.png)
+
+---
+
 // MACERA DEVAM EDECEK
