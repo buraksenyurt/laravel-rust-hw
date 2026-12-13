@@ -34,7 +34,7 @@ async fn a_book_page_shows_the_bound_book(app: Application) -> laravel::Result<(
     })
     .await?;
 
-    app.get(&format!("/books/{}", book.id))
+    app.get(format!("/books/{}", book.id))
         .await
         .assert_inertia()
         .component("Books/Show")
