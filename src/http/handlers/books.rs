@@ -51,3 +51,7 @@ pub async fn store(Valid(form): Valid<StoreBook>) -> laravel::Result<Redirect> {
 
     Ok(redirect!(index))
 }
+
+pub async fn show(book: Book) -> Page {
+    inertia::render("Books/Show", props! { book })
+}
