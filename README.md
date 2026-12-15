@@ -889,4 +889,368 @@ pub struct Book {
 
 **has_many** direktifinde bir parametre kullanmadık ama foreign key adını Book adından çıkardığını söyleyebiliriz, `book_id`. **belongs_to** ise field adının sonuna `_id` ekler *(book -> book_id gibi)*
 
-// MACERA DEVAM EDECEK
+## Quote Kaydetme
+
+Şöyle bir kurguya gidebiliriz. Kitapların detay sayfası üzerinden alıntılar kaydedebiliriz. Bunun için yeni bir handler yazmak iyi olacaktır. Yani sadece quote kaydetme işini üstlenen bir endpoint oluşturabiliriz. `src/http/handlers/` klasörüne aşağıdaki içeriğe sahip `quotes.rs` dosyasını ekleyerek devam edelim.
+
+```rust
+use laravel::inertia;
+use laravel::model::create;
+use laravel::prelude::*;
+
+use crate::http::handlers::books;
+use crate::models::{Book, Quote};
+
+#[laravel::input(fills = Quote)]
+#[validate(anyone)]
+pub struct StoreQuote {
+    #[validate(
+        required.message(":Attribute boş bırakılamaz."),
+        max_length(2000).message(":Attribute en fazla :max karakter olabilir."),
+        label = "Alıntı",
+    )]
+    body: String,
+
+    #[validate(
+        min_value(1).message(":Attribute en az :min olabilir."),
+        invalid = "Sayfa numarası bir tam sayı olmalı.",
+        label = "Sayfa",
+    )]
+    page: Option<i64>,
+}
+
+pub async fn store(book: Book, Valid(form): Valid<StoreQuote>) -> laravel::Result<Redirect> {
+    create!(book.quotes() { ..form }).await?;
+
+    inertia::flash("toast", "Alıntı deftere işlendi.")?;
+
+    Ok(redirect!(books::show, &book))
+}
+
+pub async fn destroy(book: Book, quote: Quote) -> laravel::Result<Redirect> {
+    quote.delete().await?;
+
+    inertia::flash("toast", "Alıntı silindi.")?;
+
+    Ok(redirect!(books::show, &book))
+}
+```
+
+Handler üzerinden iki fonksiyonellik sağlıyoruz. Depolama ve silme işlemleri. `store` fonksiyonu yeni bir alıntıyı kaydederken, `destroy` fonksiyonu mevcut bir alıntıyı silmek için kullanılıyor. Dikkat edileceği üzere store metodu hem model nesnesini hem de form verilerini parametre olarak almakta. Yine dikkat çekici bir diğer nokta da `redirect!` makrosu ile başka bir modüldeki handler'a yönlendirme yapılması *(adres bilgisini yine elle yazmıyoruz)*. Tabii bunlara göre `src/routes/web.rs` içerisinde de ilgili route'ları tanımlamamız gerekiyor. Güncel hali aşağıdaki gibi olmalı.
+
+```rust
+use laravel::http::middleware::PreventRequestForgery;
+use laravel::prelude::*;
+
+use crate::http::handlers::{books, quotes, welcome};
+
+pub fn routes(route: &mut Router) {
+    route.get("/", welcome::show);
+    route.get("books", books::index);
+    route.get("books/create", books::create);
+    route.post("books", books::store);
+    route.get("books/{book}", books::show);
+
+    route.post("books/{book}/quotes", quotes::store);
+    route
+        .delete("books/{book}/quotes/{quote}", quotes::destroy)
+        .scope_bindings();
+
+    route
+        .fallback(async || laravel::abort(404))
+        .without_middleware::<PreventRequestForgery>();
+}
+```
+
+Silme işleminde kullanılan adres bilgisinde iki model tanımı olduğuna dikkat edelim *(book ve quote)*. Tabii bu durumda akla şöyle bir soru gelebilir. `/books/1/quotes/6` adresindeki 6 numaralı alıntı 2 numaralı kitaba ait olsa dahi kabul edilir miydi? `scope_bindings` kullanımı sayesinde bu durum engelleniyor aslında. Zira framework'ün `{quote}` parametresini `Book::quotes` ilişkisi üzerinden çözümlenmesi sağlanıyor ve alıntı o kitaba ait değilse cevap tahmin edileceği üzere HTTP 404 oluyor. Bunu birazdan deneyip ispat etmekte yarar var.
+
+Tekrardan kitapların detay sayfasına dönelim. Bu sayfada alıntıları ve toplam alıntı sayısını görüntülemek güzel olur. Bu nedenle `src/http/handlers/books.rs` dosyasındaki index ve show fonksiyonlarını aşağıdaki gibi güncelleyelim.
+
+```rust
+pub async fn index() -> laravel::Result<Page> {
+    let books = Book::query()
+        .with_count(Book::quotes)
+        .order_by(Book::discussed_on.desc())
+        .get()
+        .await?;
+
+    Ok(inertia::render("Books/Index", props! { books }))
+}
+
+pub async fn show(mut book: Book) -> laravel::Result<Page> {
+    tracing::info!("{} alıntı var", book.quotes.len()); // N+1 ihlali olup olmadığını kontrol etmek için
+
+    book.load(Book::quotes.query(|quotes| quotes.order_by(Quote::created_at.desc())))
+        .await?;
+
+    Ok(inertia::render("Books/Show", props! { book }))
+}
+```
+
+Önceden sadece page döndürdüğümüz show metodu artık generic Result türünü döndüğü için hata da dönebilir hale geldi. Tabii bir diğer dikkat edilmesi nokta ise parametrenin mutable olarak işaretlenmiş olması. Bunun sebebi load metodunun releation'ı modelin içine yazmak zorunda olması. Ayrıca toplam alıntı sayısını gösterebilmek için index metodunda `with_count` fonksiyonunu kullanıyoruz. Dolayısıya index fonksiyonunun çıktısında artık her bir kitap için `quotes_count` alanı da bulunuyor olacak. Bu alanı react tarafındaki model içinde kullanabiliriz.
+
+## React Tarafında Düzenlemeler
+
+Kitapların detay sayfasında alıntıları, toplam alıntı sayısı göstereceğimiz için model nesnelerinde başlayarak bir dizi değişiklik ve ilave yapmamız gerekecek. Ancak burada birde iyileştirme yapabiliriz. Book tipi birkaç sayfada geçen bir enstrüman haline geldi. Şimdi bunun yanına birde Quote tipi eklenecek. Dolayısıyla bu tipleri tek bir dosyada toplamak mantıklı bir hareket olacaktır. Bu amaçla `resources/js/` altında types isimli bir klasör açıp içerisine `models.ts` dosyasını ekleyelim.
+
+```tsx
+export type Quote = {
+    id: number;
+    book_id: number;
+    body: string;
+    page: number | null;
+};
+
+export type Book = {
+    id: number;
+    title: string;
+    author: string;
+    discussed_on: string;
+    notes: string | null;
+    quotes?: Quote[];
+    quotes_count?: number;
+};
+```
+
+Kitapların henüz alıntıları eklenmemiş olabilir. Dolayısıyla quotes ve quotes_count bilgileri olmayabiliri. Bu yüzden rust'ta Optional karşılığı olarak burada da `?` operatörü ile ilgili alanları işaretledik. Peki tabi projenin ilgili yerlerinde düzenlemeler yapmamız lazım. Örneğin index ve show typescript içeriklerindeki Book tanımlamalarını silip ortak models klasörünü refere etmeliyiz. `index.tsx` sayfasının güncel hali şöyle.
+
+```tsx
+import { Head, Link, usePage } from '@inertiajs/react';
+import type { Book } from '@/types/models';
+
+export default function Index({ books }: { books: Book[] }) {
+    const { props, flash } = usePage<{ name: string }>();
+    const { name } = props;
+
+    return (
+        <>
+            <Head title="Kitaplar" />
+            <main className="mx-auto max-w-2xl p-8">
+                <h1 className="mb-6 text-3xl font-semibold">{name}</h1>
+                {typeof flash.toast === 'string' && (
+                    <p role="status" className="mb-4 rounded bg-green-100 p-3 text-green-800">
+                        {flash.toast}
+                    </p>
+                )}
+                <Link href="/books/create" className="mb-6 inline-block underline">
+                    + Kitap ekle
+                </Link>
+                <ul className="flex flex-col gap-4">
+                    {books.map((book) => (
+                        <li key={book.id} className="rounded-lg border border-black/10 p-4">
+                            <Link href={`/books/${book.id}`} className="text-lg font-medium hover:underline">
+                                {book.title}
+                            </Link>
+                            <p className="text-sm text-gray-600">
+                                {book.author} · {new Date(book.discussed_on).toLocaleDateString('tr-TR')} ·{' '}
+                                {book.quotes_count ?? 0} alıntı
+                            </p>
+                            {book.notes && <p className="mt-2 text-sm">{book.notes}</p>}
+                        </li>
+                    ))}
+                </ul>
+            </main>
+        </>
+    );
+}
+```
+
+Ekstradan alıntı sayısını da gösteriyoruz.
+
+`show.tsx` sayfasının güncel hali ise şöyle.
+
+```tsx
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import type { Book } from '@/types/models';
+
+export default function Show({ book }: { book: Book }) {
+    const { flash } = usePage();
+
+    return (
+        <>
+            <Head title={book.title} />
+            <main className="mx-auto max-w-2xl p-8">
+                {typeof flash.toast === 'string' && (
+                    <p role="status" className="mb-4 rounded bg-green-100 p-3 text-green-800">
+                        {flash.toast}
+                    </p>
+                )}
+
+                <Link href="/books" className="text-sm underline">
+                    Tüm kitaplar
+                </Link>
+
+                <h1 className="mt-4 text-3xl font-semibold">{book.title}</h1>
+                <p className="mt-1 text-gray-600">
+                    {book.author} · {new Date(book.discussed_on).toLocaleDateString('tr-TR')}
+                </p>
+
+                {book.notes ? (
+                    <p className="mt-6 whitespace-pre-line">{book.notes}</p>
+                ) : (
+                    <p className="mt-6 text-sm text-gray-500">Bu kitap için henüz not yok.</p>
+                )}
+
+                <section className="mt-10">
+                    <h2 className="mb-4 text-xl font-semibold">Alıntılar</h2>
+
+                    <Form
+                        action={`/books/${book.id}/quotes`}
+                        method="post"
+                        resetOnSuccess
+                        className="mb-6 flex flex-col gap-3"
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <textarea
+                                    name="body"
+                                    rows={3}
+                                    placeholder="Satır arasından..."
+                                    className="rounded border p-2"
+                                />
+                                {errors.body && <span className="text-sm text-red-600">{errors.body}</span>}
+
+                                <input
+                                    type="number"
+                                    name="page"
+                                    placeholder="Sayfa (isteğe bağlı)"
+                                    className="w-48 rounded border p-2"
+                                />
+                                {errors.page && <span className="text-sm text-red-600">{errors.page}</span>}
+
+                                <button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="w-fit rounded bg-black px-4 py-2 text-white"
+                                >
+                                    Alıntıyı ekle
+                                </button>
+                            </>
+                        )}
+                    </Form>
+
+                    <ul className="flex flex-col gap-3">
+                        {(book.quotes ?? []).map((quote) => (
+                            <li key={quote.id} className="rounded border-l-4 border-black/20 bg-gray-50 p-4">
+                                <p className="italic">“{quote.body}”</p>
+                                <div className="mt-2 flex items-center justify-between text-sm text-gray-600">
+                                    <span>{quote.page ? `s. ${quote.page}` : ''}</span>
+                                    <Link
+                                        href={`/books/${book.id}/quotes/${quote.id}`}
+                                        method="delete"
+                                        as="button"
+                                        preserveScroll
+                                        className="underline"
+                                    >
+                                        Sil
+                                    </Link>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            </main>
+        </>
+    );
+}
+```
+
+Tasarımı tamamen Claude'ye bıraktım ancak kitap detaylarını gösterdiğimiz sayfada alıntıları girmek için bir form elementi kullandığımızı fark etmemiz gerekiyor. Formun action özelliği az önce oluşturduğumuz route'a yönlendiriliyor. Post talebi gönderen bir form. Formun hemen altında ise eklenen diğer alıntılarla birlikte tüm alıntıların gösterildiği bir liste yer almakta. Burası da otomatik olarak book modeli üzerinden ulaştığı quotes koleksiyonunu dolaşıyor. Şu ana kadar ki kısımlarda herhangi bir sorun olup olmadığını kontrol etmemiz de yarar var. O yüzden terminalden sırasıyla aşağıdaki komutları çalıştırıp birkaç sayfayı görsel olarak test etmekte yarar var.
+
+```bash
+cargo build
+cargo fmt
+cargo clippy --all-targets -- -D warnings
+npm run check:fix
+npm run types:check
+laravel dev
+```
+
+İşte henüz okumakta olduğum Manica kitabından bir alıntı.
+
+![laravel hello 26](./docs/images/laravel_hello_26.png)
+
+Alıntı sayıları da artık görülebiliyor.
+
+![laravel hello 27](./docs/images/laravel_hello_27.png)
+
+Bu arada ekran görüntülerinden fark etmiş olmalısınız yer yer SQLite sebepli olsa gerek sorgularda yavaşlamalar söz konusu olabiliyor. Bunlar da log'lara birer uyarı mesajı olarak düşmekte. Laravel'in kendi standart threshold değerleri var ve bu değerler aşıldığında uyarı mesajları üretiliyor diye düşünüyorum. Yine bir kültürel alışkanlığın taşındığını düşünüyorum ancak ispat etmiş değilim.
+
+## Quotes için Birim Testler
+
+Pek tabii quotes ile ilgili de birim testler ekleyerek bazı garantileri sağlayabiliriz. Bunun için `tests` klasörüne aşağıdaki içeriğe sahip `quotes.rs` dosyasını ekleyelim.
+
+```rust
+use app::http::handlers::books;
+use app::models::Book;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::time::civil;
+
+#[laravel::test]
+async fn a_quote_is_stored_under_its_book(app: Application) -> laravel::Result<()> {
+    let book = create!(Book {
+        title: "Tutunamayanlar",
+        author: "Oğuz Atay",
+        discussed_on: civil::date(2026, 9, 12),
+    })
+    .await?;
+
+    app.post(format!("/books/{}/quotes", book.id))
+        .form([("body", "Hayatı anlamak için yaşamak gerekir."), ("page", "42")])
+        .await
+        .assert_redirect_to(route!(books::show, &book)?);
+
+    assert_eq!(book.quotes().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_quote_cannot_be_deleted_through_another_book(app: Application) -> laravel::Result<()> {
+    let first = create!(Book {
+        title: "İnce Memed",
+        author: "Yaşar Kemal",
+        discussed_on: civil::date(2026, 11, 14),
+    })
+    .await?;
+
+    let second = create!(Book {
+        title: "Kürk Mantolu Madonna",
+        author: "Sabahattin Ali",
+        discussed_on: civil::date(2026, 10, 10),
+    })
+    .await?;
+
+    let quote = create!(first.quotes() { body: "Çukurova'nın sıcağı..." }).await?;
+
+    app.delete(format!("/books/{}/quotes/{}", second.id, quote.id))
+        .await
+        .assert_not_found();
+
+    assert_eq!(first.quotes().count().await?, 1);
+
+    Ok(())
+}
+```
+
+Testleri daha önceki kitap testlerinde olduğu gibi local ortamımdaki postgresql docker instance'ı üzerinden çalıştıracağım.
+
+```bash
+docker start seyir-pg
+set DATABASE_URL=postgres://postgres:password@127.0.0.1:5435/laravel
+cargo test
+set DATABASE_URL=
+```
+
+![laravel hello 28](./docs/images/laravel_hello_28.png)
+
+Gözünüzden kaçmamış olsa gerek testlerden birisi kırmızı bayrak kaldırdı. Zira az önce `scope_bindings` satırını sildim ve bir başka bir kitaba ait alıntıyı silmeye çalışan testin başarısız olduğunu gördük. Peki bu ne anlama geliyor?
+
+## Birisi `scope_bindings` Satırını Silerse
+
+Öncelikle bu satırı silersek ne olabilir ki diyebilirsiniz. Verdiği garantiyi birim testlerde kontrol ettiğimizi az önceki adımda ispatladık aslında. Olay şu; bir saldırgan alıntı silme route'una erişiyor, URL'deki `{book}` parametresini değiştirerek başka bir kitaba ait alıntıyı siliyor. `scope_bindings` bu durumu engellemek için route'ların parametrelerini model ilişkileri üzerinden sınırlar ve yalnızca ilgili kitaba ait alıntılara erişimi mümkün kılar şeklinde bir teori var. Birim testlerde gördüğümüz durumu görselleştirmeye çalışacağız. Basit bir simülasyon sayfası üzerinden...
+
+// DEVAM EDECEK
+
+---
