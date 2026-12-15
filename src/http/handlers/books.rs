@@ -46,8 +46,6 @@ pub async fn index() -> laravel::Result<Page> {
 }
 
 pub async fn show(mut book: Book) -> laravel::Result<Page> {
-    tracing::info!("{} alıntı var", book.quotes.len());
-
     book.load(Book::quotes.query(|quotes| quotes.order_by(Quote::created_at.desc())))
         .await?;
 

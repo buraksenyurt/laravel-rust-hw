@@ -1,12 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-
-type Book = {
-    id: number;
-    title: string;
-    author: string;
-    discussed_on: string;
-    notes: string | null;
-};
+import type { Book } from '@/types/models';
 
 export default function Index({ books }: { books: Book[] }) {
     const { props, flash } = usePage<{ name: string }>();
@@ -32,7 +25,8 @@ export default function Index({ books }: { books: Book[] }) {
                                 {book.title}
                             </Link>
                             <p className="text-sm text-gray-600">
-                                {book.author} · {new Date(book.discussed_on).toLocaleDateString('tr-TR')}
+                                {book.author} · {new Date(book.discussed_on).toLocaleDateString('tr-TR')} ·{' '}
+                                {book.quotes_count ?? 0} alıntı
                             </p>
                             {book.notes && <p className="mt-2 text-sm">{book.notes}</p>}
                         </li>
