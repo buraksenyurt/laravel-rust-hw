@@ -1,3 +1,4 @@
+use crate::models::Quote;
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
@@ -35,9 +36,22 @@ pub struct StoreBook {
 }
 
 pub async fn index() -> laravel::Result<Page> {
-    let books = Book::query().order_by(Book::discussed_on.desc()).get().await?;
+    let books = Book::query()
+        .with_count(Book::quotes)
+        .order_by(Book::discussed_on.desc())
+        .get()
+        .await?;
 
     Ok(inertia::render("Books/Index", props! { books }))
+}
+
+pub async fn show(mut book: Book) -> laravel::Result<Page> {
+    tracing::info!("{} alıntı var", book.quotes.len());
+
+    book.load(Book::quotes.query(|quotes| quotes.order_by(Quote::created_at.desc())))
+        .await?;
+
+    Ok(inertia::render("Books/Show", props! { book }))
 }
 
 pub async fn create() -> Page {
@@ -50,8 +64,4 @@ pub async fn store(Valid(form): Valid<StoreBook>) -> laravel::Result<Redirect> {
     inertia::flash("toast", "Kitap deftere eklendi.")?;
 
     Ok(redirect!(show, &book))
-}
-
-pub async fn show(book: Book) -> Page {
-    inertia::render("Books/Show", props! { book })
 }
