@@ -1,18 +1,18 @@
 # Laravel Rust ile Hello World
 
-Her şey her şeyin rust ile yeniden yazılmaya başlaması ile başladı :) Bu sefer de Laravel framwork'ün kültürü rust ile yeniden yazılmaya çalışılıyor. İlk etapta konu ile ilgili şunları söyleyebiliriz;
+Her şey her şeyin rust ile yeniden yazılmaya başlaması ile başladı :) Bu sefer de Laravel framework'ün kültürü rust ile yeniden yazılmaya çalışılıyor. İlk etapta konu ile ilgili şunları söyleyebiliriz;
 
 - Template uygulama [şurada](https://github.com/laravel/rust)
 - Framework çekirdeği ise [burada](https://github.com/laravel/rust-framework) yayınlanıyor. Dolayısıyla oluşturacağımız hello world uygulamasının `cargo.toml` dosyasında `laravel-rust` küfesine bir bağımlılık ekleniyor. Bu bağımlılığın hazır olarak gelen feature'ları da var. Örneğin `database-sqlite`, `redis` ve `sqs` gibi.
-- Altyapıda Axum ve Tokio küfeleri kulanılıyor. Çalışma bunlar üzere PHP Laravel'den alışkın olunan ergonomiyi ekliyor.
+- Altyapıda Axum ve Tokio küfeleri kullanılıyor. Çalışma bunlar üzere PHP Laravel'den alışkın olunan ergonomiyi ekliyor.
 - Şu an beta aşamasında bir proje olduğunu hatırlatalım ve hatta bu satırları yazarken [Go](https://laravel.com/blog/introducing-laravel-for-go) sürümü bile var.
 
 Teknik olarak öne çıkan yanları da var elbette;
 
 - Her şeyden önce rust'ın katı derleme ve bellek güvenliği kurallarını uyguluyor.
 - Sadece `#[model]` makrosu ile işaretlenmiş düz bir struct ORM modeli haline gelebiliyor. Sütunlar tip güvenli olacağından örneğin bir `i32` sütununa string atamaya çalıştığınızda derleme zamanı hatası almamız çok olası.
-- Doğrulama *(validation)* işlemi de aslında bir tip olarak tanımlanabiliyor. Form'dan gelen bir veriyi temsil eden struct'ı `#[validate(anyone)]` attribute'u ile işaretleyerek doğrulama kontrollerine sokabiliriz. Alanları da validate attribute'u ile işaretleyerek gerekli doğrulama kurallarını uygulatabiliriz.
-- Kalıcı workflow'lar kullanabiliyoruz. Örneğin yeni bir aboneye hoş geldin e-postası göndermek, bir adım için 5 gün beklemek, herhangi bir koşul gerçekleştiğinde başka bir adımı tetiklemek gibi takvime dayalı işleri asenkron modda yürütebiliyoruz. Bunlar kaşıcı olarak da saklanıyorlar.
+- Doğrulama *(validation)* işlemi de aslında bir tip olarak tanımlanabiliyor. Form'dan gelen veriyi temsil eden struct'ın alanlarını `#[validate(...)]` attribute'u ile işaretleyerek doğrulama kurallarını uygulatabiliriz. Struct'ın üzerindeki `#[validate(anyone)]` ise doğrulamayı açmıyor, formu kimin gönderebileceğini söylüyor. Bu bildirim zorunlu ve yazılmazsa kod derlenmiyor.
+- Kalıcı workflow'lar kullanabiliyoruz. Örneğin yeni bir aboneye hoş geldin e-postası göndermek, bir adım için 5 gün beklemek, herhangi bir koşul gerçekleştiğinde başka bir adımı tetiklemek gibi takvime dayalı işleri asenkron modda yürütebiliyoruz. Bunlar kalıcı olarak da saklanıyorlar.
 
 Tabii projenin öne çıkan detayı AI tabanlı geliştirilmesi ve template' in de ajanlar yetkinliklerini kullanacak şekilde donatılması *(CLAUDE, AGENTS ve SKILL dokümanlarına dikkat)*
 
@@ -29,7 +29,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 irm https://laravel.com/install.ps1 | iex
 ```
 
-1. Laravel cli yüklendikten sonra yeni bir proje oluşturuyoruz.
+2. Laravel cli yüklendikten sonra yeni bir proje oluşturuyoruz.
 
 ```bash
 laravel new hello-world --rust
@@ -37,7 +37,7 @@ laravel new hello-world --rust
 
 ![laravel hello 00](./docs/images/laravel_hello_00.png)
 
-1. Veritabanını ayarlayalım
+3. Veritabanını ayarlayalım
 
 Laravel ilk kurulumda otomatik olarak postgresql kullanacak şekilde ayarlanıyor. Ben daha hafif bir veritabanı olan SQLite kullanmayı tercih ediyorum. Bunun için iki yerde değişiklik yapmak lazım. Birisi `cargo.toml` dosyasındaki `database-postgres` küfesini `database-sqlite` ile değiştirmek, diğeri ise `.env` dosyasındaki ilgili değerleri ayarlamak.
 
@@ -57,7 +57,7 @@ DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc
 
 Dolayısıyla artık uygulamanın kendisi `storage/app/database.sqlite` dosyasını kullanacak şekilde ayarlanmış oluyor.
 
-1. Migration
+4. Migration
 
 Artık veritabanı ayarlarımız SQLite olacak şekilde yapıldığına göre, migration işlemlerini gerçekleştirebiliriz. Komut oldukça basit. Proje klasöründe aşağıdaki terminal komutunu çalıştırmak yeterli.
 
@@ -70,7 +70,7 @@ laravel migrate
 
 Migration işlemi otomatik olarak users, cache, jobs ve diğer gerekli tabloları oluşturur. Laravel özünde web uygulamaları için gerekli olan temel birçok işlev barındırır. Scheduler, auth, queue ve cache gibi. Dolayısıyla bunlarla ilgili tablolarda da otomatik olarak üretilmiş olur.
 
-1. Uygulamayı çalıştırma
+5. Uygulamayı çalıştırma
 
 Artık veritabanı ayarlarımız ve migration işlemlerimiz tamamlandığına göre, uygulamayı çalıştırabiliriz. Proje klasöründe aşağıdaki terminal komutunu ile uygulamayı development modunda çalıştırabiliriz.
 
@@ -104,11 +104,18 @@ laravel route:list
 
 ## Milyon Dolarlık Hata
 
-Şaka şaka... O kadar değil. Tabii günümüz aceleciliği sebebiyle yukarıdaki değişiklikler sonrası hemen kodları repoya pushladım. Proje şablonu CI hattı için bir akışla birlikte geliyor *(Bakınız [`.github/workflows/ci.yml`](.github/workflows/ci.yml))* Ancak CI hattında çalışan bir test ilk adımda patlayı verdi. Bunun sebebi, CI ortamında SQLite veritabanı dosyasının bulunmaması ve dolayısıyla migration işleminin başarısız olmasıydı. O yüzden YAML dosyasında bir değişiklik yapmam gerekti.
+Şaka şaka... O kadar değil. Tabii günümüz aceleciliği sebebiyle yukarıdaki değişiklikler sonrası hemen kodları repoya pushladım. Proje şablonu CI hattı için bir akışla birlikte geliyor *(Bakınız [`.github/workflows/ci.yml`](.github/workflows/ci.yml))* Ancak CI hattında çalışan bir test ilk adımda patlayı verdi. Bunun sebebi, `cargo.toml` dosyasında yalnızca `database-sqlite` özelliğini açmış olmamdı. CI hattı testleri bir PostgreSQL servisine karşı çalıştırıyor *(YAML dosyasında `DATABASE_URL: postgres://...` tanımlı)*, ancak derlenen uygulamanın içinde PostgreSQL sürücüsü yoktu. Veritabanı sürücüsü Cargo feature'ı ile derleme zamanında seçildiği için bağlantı adresindeki şemanın *(`sqlite:` ya da `postgres://`)* derlenmiş sürücüyle uyuşması gerekiyor.
 
 ![laravel hello 06](./docs/images/laravel_hello_06.png)
 
-Bu durumda yerel ortamda SQLite veritabanı ile remote' ta ise Postgresql ile devam edebiliriz diye düşündüm ki bu oldukça mantıklı bir yaklaşım. O yüzden `cargo.toml` dosyasında `database-postgres` özelliğini tekrar ekledim. Tabii local'de postgresql ile test etmek de mümkün. Hemen docker üzerinde ayağa kaldırıp kullanabiliriz *(Yoksa Postgresql'e doğru mu gidiyoruz?)*
+Bu durumda yerel ortamda SQLite veritabanı ile remote' ta ise Postgresql ile devam edebiliriz diye düşündüm ki bu oldukça mantıklı bir yaklaşım. O yüzden `cargo.toml` dosyasında `database-postgres` özelliğini tekrar ekledim. İki özellik birlikte açık olduğunda framework hangi sürücüyü kullanacağını bağlantı adresinden anlıyor. Böylece CI'daki YAML dosyasına hiç dokunmadan devam edebildim.
+
+```toml
+[dependencies]
+laravel-rust = { version = "0.2", features = ["database-postgres", "database-sqlite", "redis", "sqs"] }
+```
+
+Local'de testleri PostgreSQL ile çalıştırmak da mümkün pekala. Hemen docker üzerinde ayağa kaldırıp kullanabiliriz *(Yoksa Postgresql'e doğru mu gidiyoruz?)*
 
 ```bash
 # Docker üzerinde Postgresql servisini ayağa kaldıralım
@@ -139,7 +146,7 @@ Bunun üzerine `database/migrations` klasöründe zaman damgalı bir migration d
 ```rust
 use laravel::db::AnyTransaction;
 
-pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("books", |table| {
             table.id();
@@ -166,7 +173,7 @@ laravel migrate:status
 
 ## Model Yapısının Eklenmesi
 
-`books` tablosuna karşılık gelecek model yağısını oluşturmak için `models` klasörüne *(ki hazır olarak gelir)* bir struct ekleyip `#[model]` direktifi ile işaretlemek yeterli olacaktır.
+`books` tablosuna karşılık gelecek model yapısını oluşturmak için `models` klasörüne *(ki hazır olarak gelir)* bir struct ekleyip `#[model]` direktifi ile işaretlemek yeterli olacaktır.
 
 ```rust
 use laravel::model::model;
@@ -196,9 +203,9 @@ pub use user::{User, UserFactory};
 
 Tablo adı struct adından türetilir. Yani Book -> books şeklinde değerlendirilir. SQL'deki date sütunu Rust'ta `civil::Date` olarak karşılanır. NULL olabilen sütunlar `Option<T>` türü ile yazılır. `#[model]` makrosu serileştirme işini kendisi üstlenir, bu yüzden modeli doğrudan React'e prop olarak gönderebiliriz.
 
-## Tohumları Ekelim *(Seeder)*
+## Tohumları Ekleyelim *(Seeder)*
 
-Projeye örnek veriler eklemek için seeder dosyalarını kullanabiliriz. Bunlar `database/seeders/` klasörüde kümelenebilirler. Örneğin birkaç kitapla ilgili veri girişi için buraya `books.rs` dosyasını ekleyebiliriz. Seeder dosyaları async fonksiyonlar olarak tanımlanır ve `#[seeder]` makrosu ile işaretlenirler.
+Projeye örnek veriler eklemek için seeder dosyalarını kullanabiliriz. Bunlar `database/seeders/` klasöründe kümelenebilirler. Örneğin birkaç kitapla ilgili veri girişi için buraya `books.rs` dosyasını ekleyebiliriz. Seeder dosyaları async fonksiyonlar olarak tanımlanır ve `#[seeder]` makrosu ile işaretlenirler.
 
 ```rust
 use laravel::db::seeder;
@@ -290,7 +297,7 @@ pub fn routes(route: &mut Router) {
 }
 ```
 
-Dolayısıyla `/books` URL'sine gidildiğinde `books::index` handler'ı çalışacak ve kitapların listelendiği sayfa render edilecektir. Render edilecek react sayfasını da `resources/js/Pages/Books/Index.jsx` olarak oluşturmalıyız.
+Dolayısıyla `/books` URL'sine gidildiğinde `books::index` handler'ı çalışacak ve kitapların listelendiği sayfa render edilecektir. Render edilecek react sayfasını da `resources/js/pages/Books/Index.tsx` olarak oluşturmalıyız.
 
 ```tsx
 import { Head, usePage } from '@inertiajs/react';
@@ -340,7 +347,7 @@ laravel route:list
 
 ![laravel hello 11 books route](./docs/images/laravel_hello_11.png)
 
-Tasarıma aldırmayın, kolayca css giyidirp daha janjanlı bir hale getirebiliriz veya ajandan rica edebiliriz :D Benim gibi frontend bilmezler için yeterli olacaktır.
+Tasarıma aldırmayın, kolayca css giydirip daha janjanlı bir hale getirebiliriz veya ajandan rica edebiliriz :D Benim gibi frontend bilmezler için yeterli olacaktır.
 
 ---
 
@@ -462,13 +469,13 @@ pub fn routes(route: &mut Router) {
 
 ![laravel hello 14](./docs/images/laravel_hello_14.png)
 
-Ta taa! Görüldüğü üzere form verisini ifade eden veri yapısının kendisi aslında rust derleyicisi tarafında da doğrulanıyor ve güvence altına alınıyor. `anoyone` yerine kullanabileceğimiz iki seçenek daha var dokümantasyona göre. `authenticated`, giriş yapmış kullanıcılar için geçerli olurken, `authorize` da belirli bir yetki fonksiyonu veya policy ile doğrulama yapmamıza olanak tanıyor.
+Ta taa! Görüldüğü üzere form verisini ifade eden veri yapısının kendisi aslında rust derleyicisi tarafında da doğrulanıyor ve güvence altına alınıyor. `anyone` yerine kullanabileceğimiz iki seçenek daha var dokümantasyona göre. `authenticated`, giriş yapmış kullanıcılar için geçerli olurken, `authorize` da belirli bir yetki fonksiyonu veya policy ile doğrulama yapmamıza olanak tanıyor.
 
 ---
 
 ## Form Sayfası
 
-Tabi sonuç itibariyle kitaplarla ilgili notları gireceğimi bir veri giriş ekranı olmasında yarar var. Bu sefer hiç uğraşmadım ve stilleri ile birlikte bunu otomatik modda çalışan copilot'a bıraktım. Aşağıdaki gibi bir sayfa oluşturdu. *(Konum, `resources/js/Pages/Books/Create.tsx`)*
+Tabi sonuç itibariyle kitaplarla ilgili notları gireceğimi bir veri giriş ekranı olmasında yarar var. Bu sefer hiç uğraşmadım ve stilleri ile birlikte bunu otomatik modda çalışan copilot'a bıraktım. Aşağıdaki gibi bir sayfa oluşturdu. *(Konum, `resources/js/pages/Books/Create.tsx`)*
 
 ```tsx
 import { Form, Head, Link } from '@inertiajs/react';
@@ -526,7 +533,7 @@ export default function Create() {
 }
 ```
 
-Listeleme için de kullandığımız Index sayfasında da bazı değişikliler yapacağız. *(Yani `resources/js/pages/Books/Index.tsx` dosyasında)* Import bildirimine Link modülünün eklenmesi, flash bilgisinin okunması ve create sayfasına yönlendiren bir link eklenmesi. Tam halini yine de paylaşayım *(Stilleri otomatik modda copilot tamamladı)*
+Listeleme için de kullandığımız Index sayfasında da bazı değişiklikler yapacağız. *(Yani `resources/js/pages/Books/Index.tsx` dosyasında)* Import bildirimine Link modülünün eklenmesi, flash bilgisinin okunması ve create sayfasına yönlendiren bir link eklenmesi. Tam halini yine de paylaşayım *(Stilleri otomatik modda copilot tamamladı)*
 
 ```tsx
 import { Head, Link, usePage } from '@inertiajs/react';
@@ -591,7 +598,7 @@ Sonrasında üç farklı deneme yaptım. İlk olarak formu boş haliyle gönderm
 
 ![laravel hello 16](./docs/images/laravel_hello_16.png)
 
-Ardından kurala göre ileriki bir tarih seçil kayıt yapmayı denedim.
+Ardından kurala göre ileriki bir tarih seçip kayıt yapmayı denedim.
 
 ![laravel hello 17](./docs/images/laravel_hello_17.png)
 
@@ -611,7 +618,7 @@ pub async fn show(book: Book) -> Page {
 }
 ```
 
-Fonksiyon dikkat edileceği üzer Page türü döndürmekte. İçerisinde herhangibi veritabanı sorgusu, Option kullanımı ya da HTTP 404 için bir kontrol yok. Dümdüz bir Page dönüyor. Handler'ı kullanabilmek için pek tabii `src/routes/web.rs` de bildirimini yapmamız lazım.
+Fonksiyon dikkat edileceği üzer Page türü döndürmekte. İçerisinde herhangi bir veritabanı sorgusu, Option kullanımı ya da HTTP 404 için bir kontrol yok. Dümdüz bir Page dönüyor. Handler'ı kullanabilmek için pek tabii `src/routes/web.rs` de bildirimini yapmamız lazım.
 
 ```rust
 use laravel::http::middleware::PreventRequestForgery;
@@ -634,7 +641,7 @@ pub fn routes(route: &mut Router) {
 
 Henüz detay sayfasını yazmadık ama burada neler döndüğüne kısaca değinelim.
 
-Route'ta yer alan `{book}` parametresi, handler tarafındaki Book tipinin `snake_case` yazılmış hali. Dolayısıyla BlogPost gibi bir model söz konusu olsaydaı parametre `{blog_post}` şeklinde olmalıydı. Eğer isimlerde uyuşma olmazsa framework kaydı bulamaz.
+Route'ta yer alan `{book}` parametresi, handler tarafındaki Book tipinin `snake_case` yazılmış hali. Dolayısıyla BlogPost gibi bir model söz konusu olsaydı parametre `{blog_post}` şeklinde olmalıydı. Eğer isimlerde uyuşma olmazsa framework kaydı bulamaz.
 
 ![laravel hello 20](./docs/images/laravel_hello_20.png)
 
@@ -642,7 +649,7 @@ Route'ta yer alan `{book}` parametresi, handler tarafındaki Book tipinin `snake
 
 ![laravel hello 19](./docs/images/laravel_hello_19.png)
 
-Aslında örneğimizde get metodu için yazılımış iki `books` kökü var. Biri listeleme için `books`, diğeri detay sayfası için `books/{book}`. Framework, URL'yi çözümleyip uygun handler'ı çağırıyor.
+Aslında örneğimizde get metodu için yazılmış iki `books` kökü var. Biri listeleme için `books`, diğeri detay sayfası için `books/{book}`. Framework, URL'yi çözümleyip uygun handler'ı çağırıyor.
 
 ## Detay Sayfası Ekleyelim
 
@@ -775,7 +782,7 @@ async fn unknown_or_malformed_book_ids_return_404(app: Application) {
 }
 ```
 
-Burada dikkat edilmesi gereken yerlerden birisi de src klasöründe yer alan `testing.rs` dosyası. Buna göre testler kendi veritabanı kopyasında bir transaction içerisinde çalışıyor. Dolayısıyla test başlarken ortam parametrelerine göre veritabanı bağlantısı kuruluyor ve testler tamamlandığında yapılan değişiklikler geri alınıyor. Dikkat edileceğiz üzere rust tarafındaki testlerde web ortamının simülasyonu yapılabiliyor ve HTTP istekleri testler içerisinde gerçekleştirilebiliyor.
+Burada dikkat edilmesi gereken yerlerden birisi de src klasöründe yer alan `testing.rs` dosyası. Buna göre testler kendi veritabanı kopyasında bir transaction içerisinde çalışıyor. Dolayısıyla test başlarken ortam parametrelerine göre veritabanı bağlantısı kuruluyor ve testler tamamlandığında yapılan değişiklikler geri alınıyor. Dikkat edileceği üzere rust tarafındaki testlerde web ortamının simülasyonu yapılabiliyor ve HTTP istekleri testler içerisinde gerçekleştirilebiliyor.
 
 Testleri koşturmak için tabii PostgreSQL örneğini ele almam gerekiyor *(CI ortamlarında bir Test Container'da kullanılabilir bana kalırsa)* O yüzden önce gerekli docker container'ı başlatacağım sonra da testleri çalıştıracağım.
 
@@ -806,7 +813,7 @@ Az önce testleri koşturduğumuzda bir problemle karşılaşmamıştım ancak C
 
 ## Kritik Bir Değişiklik Yapıyoruz
 
-Aslında `Okurun Seyir Defteri` projesi **Laravel Rust** için bir **Hello World** düzleminde olsa da hakkını vermek de gerekiyor. Şimdi kritik bir değişiklik yapacağız ve kitaplardan alıntıları ayrı bir tablo üzerinde tutuacağız. Her alıntı bir kitapla ilişkilendirilecek ve bir kitaba ait birden çok alıntı olabilecek. Çok doğal olarak bu yeni bir migration hazırlığı anlamına geliyor. Bu klasik bir kurgu aslında. Books ve quotes arasındaki ilişkiyi bir foreign key ile kuracağız. Öncelikle yeni bir migration oluşturalım.
+Aslında `Okurun Seyir Defteri` projesi **Laravel Rust** için bir **Hello World** düzleminde olsa da hakkını vermek de gerekiyor. Şimdi kritik bir değişiklik yapacağız ve kitaplardan alıntıları ayrı bir tablo üzerinde tutacağız. Her alıntı bir kitapla ilişkilendirilecek ve bir kitaba ait birden çok alıntı olabilecek. Çok doğal olarak bu yeni bir migration hazırlığı anlamına geliyor. Bu klasik bir kurgu aslında. Books ve quotes arasındaki ilişkiyi bir foreign key ile kuracağız. Öncelikle yeni bir migration oluşturalım.
 
 ```bash
 # proje klasöründeyken
@@ -978,8 +985,6 @@ pub async fn index() -> laravel::Result<Page> {
 }
 
 pub async fn show(mut book: Book) -> laravel::Result<Page> {
-    tracing::info!("{} alıntı var", book.quotes.len()); // N+1 ihlali olup olmadığını kontrol etmek için
-
     book.load(Book::quotes.query(|quotes| quotes.order_by(Quote::created_at.desc())))
         .await?;
 
@@ -987,7 +992,9 @@ pub async fn show(mut book: Book) -> laravel::Result<Page> {
 }
 ```
 
-Önceden sadece page döndürdüğümüz show metodu artık generic Result türünü döndüğü için hata da dönebilir hale geldi. Tabii bir diğer dikkat edilmesi nokta ise parametrenin mutable olarak işaretlenmiş olması. Bunun sebebi load metodunun releation'ı modelin içine yazmak zorunda olması. Ayrıca toplam alıntı sayısını gösterebilmek için index metodunda `with_count` fonksiyonunu kullanıyoruz. Dolayısıya index fonksiyonunun çıktısında artık her bir kitap için `quotes_count` alanı da bulunuyor olacak. Bu alanı react tarafındaki model içinde kullanabiliriz.
+> **Deney:** İlişkilerin kendiliğinden yüklenmediğini görmek için `book.load(...)` satırının **üstüne** geçici olarak `tracing::info!("{} alıntı var", book.quotes.len());` satırını ekleyip bir kitap sayfasını açabiliriz. Sayfa, `Book::quotes isn't loaded; add .with(Book::quotes) to the query` mesajıyla panikleyecektir. Deneyden sonra satırı silmeyi unutmamak lazım elbette. Aynı satırı `load` çağrısının altına koyarsak ilişki yüklenmiş olacağı için sorunsuz çalışacaktır.
+
+Önceden sadece page döndürdüğümüz show metodu artık generic Result türünü döndüğü için hata da dönebilir hale geldi. Tabii bir diğer dikkat edilmesi nokta ise parametrenin mutable olarak işaretlenmiş olması. Bunun sebebi load metodunun relation'ı modelin içine yazmak zorunda olması. Ayrıca toplam alıntı sayısını gösterebilmek için index metodunda `with_count` fonksiyonunu kullanıyoruz. Dolayısıyla index fonksiyonunun çıktısında artık her bir kitap için `quotes_count` alanı da bulunuyor olacak. Bu alanı react tarafındaki model içinde kullanabiliriz.
 
 ## React Tarafında Düzenlemeler
 
@@ -1012,7 +1019,9 @@ export type Book = {
 };
 ```
 
-Kitapların henüz alıntıları eklenmemiş olabilir. Dolayısıyla quotes ve quotes_count bilgileri olmayabiliri. Bu yüzden rust'ta Optional karşılığı olarak burada da `?` operatörü ile ilgili alanları işaretledik. Peki tabi projenin ilgili yerlerinde düzenlemeler yapmamız lazım. Örneğin index ve show typescript içeriklerindeki Book tanımlamalarını silip ortak models klasörünü refere etmeliyiz. `index.tsx` sayfasının güncel hali şöyle.
+`quotes` ve `quotes_count` alanlarını `?` ile isteğe bağlı olarak işaretledik. Bunun sebebi kitabın alıntısının olmaması değil, bu alanların yalnızca handler onları istediğinde JSON'a girmesi. Rust tarafında yüklenmemiş ilişkiler serileştirilen çıktıya hiç eklenmiyorlar. Liste sayfasında `with_count` kullandığımız için `quotes_count` geliyor ama `quotes` gelmiyor.
+
+Detay sayfasında ise `load` kullandığımız için `quotes` geliyor ama `quotes_count` gelmiyor. Alıntısı olmayan bir kitabın detay sayfasında `quotes` dizisi boş bir dizi olarak gelir. Pek tabii projenin ilgili yerlerinde düzenlemeler yapmamız lazım. Örneğin index ve show typescript içeriklerindeki Book tanımlamalarını silip ortak models klasörünü refere etmeliyiz. `index.tsx` sayfasının güncel hali şöyle.
 
 ```tsx
 import { Head, Link, usePage } from '@inertiajs/react';
@@ -1155,7 +1164,7 @@ export default function Show({ book }: { book: Book }) {
 }
 ```
 
-Tasarımı tamamen Claude'ye bıraktım ancak kitap detaylarını gösterdiğimiz sayfada alıntıları girmek için bir form elementi kullandığımızı fark etmemiz gerekiyor. Formun action özelliği az önce oluşturduğumuz route'a yönlendiriliyor. Post talebi gönderen bir form. Formun hemen altında ise eklenen diğer alıntılarla birlikte tüm alıntıların gösterildiği bir liste yer almakta. Burası da otomatik olarak book modeli üzerinden ulaştığı quotes koleksiyonunu dolaşıyor. Şu ana kadar ki kısımlarda herhangi bir sorun olup olmadığını kontrol etmemiz de yarar var. O yüzden terminalden sırasıyla aşağıdaki komutları çalıştırıp birkaç sayfayı görsel olarak test etmekte yarar var.
+Tasarımı tamamen Claude'ye bıraktım ancak kitap detaylarını gösterdiğimiz sayfada alıntıları girmek için bir form elementi kullandığımızı fark etmemiz gerekiyor. Formun action özelliği az önce oluşturduğumuz route'a yönlendiriliyor. Post talebi gönderen bir form. Formun hemen altında ise eklenen diğer alıntılarla birlikte tüm alıntıların gösterildiği bir liste yer almakta. Burası da otomatik olarak book modeli üzerinden ulaştığı quotes koleksiyonunu dolaşıyor. Şu ana kadar ki kısımlarda herhangi bir sorun olup olmadığını kontrol etmemiz de yarar var. O yüzden terminalden sırasıyla aşağıdaki komutları çalıştırıp birkaç sayfaya görsel olarak test etmekte yarar var.
 
 ```bash
 cargo build
@@ -1251,6 +1260,169 @@ Gözünüzden kaçmamış olsa gerek testlerden birisi kırmızı bayrak kaldır
 
 Öncelikle bu satırı silersek ne olabilir ki diyebilirsiniz. Verdiği garantiyi birim testlerde kontrol ettiğimizi az önceki adımda ispatladık aslında. Olay şu; bir saldırgan alıntı silme route'una erişiyor, URL'deki `{book}` parametresini değiştirerek başka bir kitaba ait alıntıyı siliyor. `scope_bindings` bu durumu engellemek için route'ların parametrelerini model ilişkileri üzerinden sınırlar ve yalnızca ilgili kitaba ait alıntılara erişimi mümkün kılar şeklinde bir teori var. Birim testlerde gördüğümüz durumu görselleştirmeye çalışacağız. Basit bir simülasyon sayfası üzerinden...
 
-// DEVAM EDECEK
+Lab ortamını tesis etmek için `src/http/handlers` klasörüne `lab.rs` isimli aşağıdaki içeriğe sahip bir dosya ekleyelim.
+
+```rust
+use laravel::inertia::{self, Page, props};
+
+use crate::models::Book;
+
+pub async fn scope_bindings() -> laravel::Result<Page> {
+    let books = Book::query().with(Book::quotes).order_by(Book::title).get().await?;
+
+    Ok(inertia::render("Lab/ScopeBindings", props! { books }))
+}
+```
+
+Hemen ardından `src/routes` klasörüne de lab route'unu ekleyelim ki onun adı da `lab.rs`.
+
+```rust
+use laravel::prelude::*;
+
+use crate::http::handlers::lab;
+
+pub fn routes(route: &mut Router) {
+    route.get("lab/scope-bindings", lab::scope_bindings);
+}
+```
+
+Normalde sayfa yönlendirmelerini `web.rs` içerisinde tanımlıyoruz. Ancak birde src klasörü altında yer alan `app.rs` dosyası var. Burayı uygulamanın çalışma zamanında işletilen enstrüman tanımlarının yapıldığı yer olarak düşünsek yeridir. Migration, schema, authorization, middleware ve pek tabii routing gibi parçaların burada tanımlandığını görebiliriz. Normalde web, api ve channel bazlı iletişim için gerekli ayarlamalar da burada `with_routing` metodu ile yapılmakta. Buraya eğer local ortamda çalışıyorsak lab ortamına ait yönlendiriciyi de ekle gibisinden bir koşullu ifade yazabiliriz. İyisi mi `app.rs` dosyasının içeriğini komple paylaşayım da daha iyi anlaşalım.
+
+```rust
+use laravel::foundation::ApplicationBuilder;
+use laravel::{Application, inertia, model};
+
+use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::models::User;
+use crate::routes;
+
+laravel::db::migrations!(fn migrations = "database/migrations");
+
+pub fn configure() -> ApplicationBuilder {
+    Application::configure()
+        .with_migrations(migrations())
+        .with_schema(laravel::db::schema!("database/schema"))
+        .with_auth(|auth, _| {
+            auth.session::<model::Users<User>>();
+        })
+        .with_routing(|routing, config| {
+            routing
+                .web(routes::web::routes)
+                .api(routes::api::routes)
+                .channels(routes::channels::routes)
+                .health("/up");
+
+            if config.app.env.is_local() {
+                routing.web(routes::lab::routes);
+            }
+        })
+        .with_middleware(|middleware, _| {
+            middleware.web(|web| {
+                web.append(inertia::middleware(HandleInertiaRequests))
+                    .append(example_middleware);
+            });
+        })
+}
+
+pub fn create() -> Application {
+    configure().create()
+}
+```
+
+Görebildiniz mi? `with_routing` içerisinde son satıra bir if koşulu ekledik. Tabii bu satırda **config** değişkenini kullandığımız için `|routing, _|` olan kısmı `|routing, config|` olarak değiştirmemiz gerekiyor. Böylece gönül rahatlığı ile sadece kendi local makinemizde çalışırken lab route'u aktif olacak ve az önce bahsettiğimiz deneyi yapabileceğiz.
+
+Lab ortamı için birde sayfaya ihtiyacımız var. Bu sayfa üzerinden söz konusu senaryoyu tetikleyeceğiz. Tabii bunu yazmak benim için epeyce zahmetli. Sadece ne yapması gerektiğini ve neyi simüle etmesi gerektiğini biliyorum. Bu tarifi pekala Opus gayet güzel bir şekilde cevaplayabilir ki öyle de oldu, bknz `resources/js/pages/Lab/ScopeBindings.tsx`
+
+Bu sayfaya kolayca ulaşmak için `resources/js/pages/Books/Index.tsx` dosyasına da bir link ekliyoruz. Ancak bu link özellikle development ortamında ise görünecek şekilde ayarlanmalı. Aşağıdaki gibi mesela.
+
+```tsx
+{import.meta.env.DEV && (
+    <Link href="/lab/scope-bindings">
+        Laboratuvar
+    </Link>
+)}
+```
+
+### Simülasyon Testi
+
+Hazırlıklar tamam. İlk olarak development ortamını çalıştıralım ve `http://127.0.0.1:8000/lab/scope-bindings` adresine gidelim. `src/routes/web.rs` dosyasındaki `scope_bindings` etkin olsun *(Varsayılan olarak öyledir)* B kitabını seçerken alıntı olarak da A kitabının bir alıntısını seçelim. Yani B kitabına ait olmayan bir alıntıyı silmeye çalışalım. Arabirim bunun olmayacağını belirtecek şekilde aşağıdaki gibi bir uyarı verecek. Örneğin ben Fundamentals of Software Architecture kitabına ait olmayan bir alıntıyı silmeye çalışıyorum.
+
+![laravel hello 29](./docs/images/laravel_hello_29.png)
+
+İsteği gönderelim,
+
+![laravel hello 30](./docs/images/laravel_hello_30.png)
+
+Pek tabii silinmek istenen alıntı ile kitap doğru eşleşiyorsa bir sorun olmadan silme işlemi gerçekleşecektir. Bu zaten beklediğimiz davranıştır.
+
+![laravel hello 31](./docs/images/laravel_hello_31.png)
+
+Şimdi ise `web.rs` teki `scope_bindings` fonksiyon çağrısını kaldıralım ve aynı testleri yapmaya çalışalım. Artık koruma modu devrede değil. Yine bir kitaba ait olmayan bir alıntıyı silmeyi deneyelim.
+
+![laravel hello 32](./docs/images/laravel_hello_32.png)
+
+Görüldüğü gibi artık kitaba ait olmayan bir alıntıyı silmeye çalıştığımızda herhangi bir engelleme olmuyor ve işlem başarılı bir şekilde gerçekleşiyor. Dolayısıyla kötü niyetli bir saldırgan bunu kullanarak verilere pekala zarar verebilir. scope bindings korumasının önemi burada ortaya çıkıyor.
+
+## Şu ana kadar neler öğrendim?
+
+Bu noktada durup bir toparlama yapmak isterim. "Okurun Seyir Defteri" küçük bir uygulama ama Laravel for Rust'ın birçok önemli fikrine dokunmamıza vesile oldu. Aşağıdaki notlar hem kendime hem de bu repoya göz atacaklar maceraseverlere kısa bir özet niteliğinde.
+
+### Kurulum ve proje yapısı
+
+- `laravel new <proje-adı> --rust` komutu Axum ve Tokio üzerine kurulu, Inertia artı React ve Tailwind ön yüzlü hazır bir iskelet üretiyor. `laravel dev` ise sunucuyu, kuyruk işçisini *(queue worker)* ve Vite ortamını tek komutla ayağa kaldırıyor.
+- `src/app.rs` uygulamanın kalbi. Migration'lar, kimlik doğrulama, route dosyaları ve middleware'ler burada tek bir builder zinciriyle çalışma zamanına kayıt ediliyorlar.
+- Proje adı ne olursa olsun kütüphane adı `app` olarak kalıyor. Testlerde import'lar bu yüzden `use app::` ile başlıyor.
+- Framework'ün dokümantasyonu crate'in içinde dağıtılıyor. İnternette okuduğum dokümanla projemdeki sürüm farklı olabiliyor. Bunu bizzat yaşadım diyebilirim. Ana daldaki dokümanda `Transaction` yazan tip 0.2.0 sürümünde `AnyTransaction`. O yüzden kurulu sürümün dokümanına bakmak ve CLI'ın ürettiği dosyaya güvenmek en sağlıklısı gibi. Şablondaki `AGENTS.md` dosyası da yapay zeka ajanlarına tam olarak bunu söylüyor.
+
+### Veritabanı ve migration
+
+- Veritabanı sürücüsü Cargo feature'ı ile derleme zamanında seçiliyor. Yerelde SQLite, CI'da PostgreSQL kullanabilmek için iki feature'ı da birlikte açtım. Görüldüğü kadarıyla Framework hangi sürücüyü kullanacağını bağlantı adresinin şemasından *(`sqlite:` ya da `postgres://`)* anlayabiliyor.
+- Denemeleri yaptığım `0.2.0` sürümünde Windows üzerinde SQLite ile `cargo test` çalıştırınca `InvalidPort` hatası aldım. Bu yüzden testleri yerelde Docker üzerindeki bir PostgreSQL ile çalıştırmayı tercih ettim.
+- Migration'lar birer Rust dosyası, binary'nin içine derleniyor ve sadece ileri yönlü işliyor. Bir başka deyişle `down` fonksiyonu yok. Bir şeyi geri almak gerekirse yeni bir migration yazılıyor. *(Migration'lardan emin olmamızı isteyen bir kültürel bir yaklaşım. Laravel'de bunu mu benimsiyor bilemiyorum ama sanırım Java tarafındaki Flyway'de bu mantıkla çalışıyordu)*
+- `foreign_id("book_id").constrained()` gibi bir ifadede yabancı anahtarın *(foreign key)* hangi tabloyu göstereceğini sütun adından otomatik olarak bulunuyor.
+
+### Model ve tip güvenliği
+
+- `#[model]` ile işaretlenmiş düz bir struct **ORM *(Object Relational Mapping)*** modeli oluyor. Sütunlar türlendirilmiş olduğu için `Book::discussed_on.desc()` gibi ifadelerde yapılan hatalar derleme zamanında yakalanabiliyor.
+- `create!` makrosu zorunlu sütunları derleme zamanında kontrol ediyor. Bir alanı unutunca kod derlenmiyor ve hata mesajı eksik alanın adını söylüyor.
+- `NULL` olabilen sütunlar `Option<T>` ile, tarih sütunlarıysa `civil::Date` ile karşılanıyor.
+
+### Doğrulama ve yetki
+
+- Doğrulama bir tip. `#[laravel::input(fills = Book)]` ile tanımlanan struct hem kuralları taşıyor hem de modelin hangi alanlarının formdan doldurulabileceğini belirleyen bir beyaz liste görevi görüyor. Struct'ta olmayan bir alan formla gönderilse bile yok sayılıyor.
+- Formu kimin gönderebileceğini söylemek *(`anyone`, `authenticated` ya da `authorize`)* zorunlu. Bu bildirim olmazsa kod derlenmeyecektir. PHP Laravel'de unutulabilen bir şey burada derleyici tarafından garanti altına alınıyor diyebilir miyiz emin değilim ama Rust'ın etkisini görebiliyoruz bana kalırsa. Bence serinin en etkileyici deneyi burasıydı.
+- Varsayılan hata mesajları İngilizce. `label` ve `.message(...)` ile Türkçeleştirmek mümkün.
+- Handler yalnızca doğrulamadan geçmiş veriyi `Valid<T>` olarak alıyor. Hata varsa handler hiç çalışmıyor ve kullanıcı hatalarla birlikte forma geri dönüyor.
+
+### Routing
+
+- Route'lara string isimlerle değil handler fonksiyonlarıyla bağlanılıyor. Dikkat ettiyseniz `redirect!(show, &book)` ve `route!(books::show, &book)` ifadelerinde ne URL ne de id geçiyor.
+- Route model binding sayesinde `show(book: Book)` gibi bir handler'a model doğrudan geliyor. Route'taki parametre adı model adının `snake_case` hali olmak zorunda. Kayıt yoksa ya da değer çözülemiyorsa 404'ü framework'ün kendisi dönüyor.
+- `scope_bindings()` iç içe route'larda alt kaydın gerçekten üst kayda ait olup olmadığını kontrol ediyor. Laboratuvar sayfasında gördüğümüz gibi bu satır olmadan başka bir kitabın alıntısı çaktırmadan silinebiliyor ve uygulama bunun üstüne utanmadan bir de "başarılı oldu" mesajı gösteriyor.
+- `with_routing` içinde yapılandırmaya erişilebildiği için bazı route'ları sadece belirli ortamlarda kaydetmek mümkün. Laboratuvar sayfası bu sayede yalnızca yerel ortamda yaşıyor.
+
+### İlişkiler
+
+- `#[has_many]` ve `#[belongs_to]` ile ilişkiler tanımlanıyor. İsimlendirme kuralları sayesinde çoğu zaman parametre vermeye gerek kalmıyor.
+- İlişkiler asla arka planda kendiliğinden yüklenmiyor. Yüklenmemiş bir ilişkiye erişince uygulama panikliyor ve hangi `.with(...)` çağrısının eklenmesi gerektiğini söylüyor. N+1 problemi tasarım gereği engellenmiş durumda. Bunu da bizzat yaşadım :)
+- Tek bir model için `load`, bir liste için `with`, sadece saymak için `with_count` kullanılıyor. Yüklenmemiş ilişkiler JSON çıktısına hiç girmiyor.
+
+### Ön yüz (Inertia + React)
+
+- `inertia::render("Books/Index", props! { books })` ile Rust'taki model doğrudan React sayfasına prop olarak gönderiliyor.
+- Inertia'nın `<Form>` bileşeni doğrulama hatalarını ve formun durumunu kendisi yönetiyor. `inertia::flash` ile tek seferlik bildirimler bir sonraki sayfaya taşınabiliyor.
+- Tip güvenli URL üretimi şimdilik Rust tarafıyla sınırlı. React tarafındaki `/books/${book.id}` gibi adresler halen daha elle yazılıyor.
+- Tasarım tarafını büyük ölçüde Copilot ve Claude'a bıraktım. Benim gibi frontend konusunda zayıf olanlar için bu da iyi bir deneyim oldu diyebilirim.
+
+### Test ve kalite
+
+- `#[laravel::test]` ile yazılan testler HTTP isteklerini simüle edebiliyor.
+- Her test kendi transaction'ı içinde çalışıyor ve test bitince yapılan değişiklikler geri alınıyor.
+- Testlerde id'leri sabit yazmamak gerekiyor. `route!` makrosu testlerde de kullanılabiliyor.
+- Şablonla gelen CI hattı oldukça titiz adımlar barındırıyor. `cargo fmt --check`, uyarıları da hata sayan `cargo clippy -- -D warnings`, TypeScript tip kontrolü ve Vite Plus'ın `vp check` adımı var. Push etmeden önce bunları yerelde çalıştırmak epeyce zaman kazandırıyor.
+
+### Henüz denemediklerim
+
+Laravel for Rust'ın dikkat çekici olup henüz dokunmadığım özellikleri de var. Kuyruk işleri *(queues)*, günlere yayılabilen kalıcı workflow'lar, `task::try_join!` ile eşzamanlı işler, kimlik doğrulama ve policy'ler bunların başında geliyor. Belki bir sonraki bölümün konusu olabilirler.
 
 ---
