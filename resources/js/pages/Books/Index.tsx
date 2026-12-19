@@ -16,7 +16,15 @@ export default function Index({ books }: { books: Book[] }) {
                     </p>
                 )}
                 <Link href="/books/create" className="mb-6 inline-block underline">
-                    + Kitap ekle
+                    + Kitap ekle{' '}
+                    {import.meta.env.DEV && (
+                        <Link
+                            href="/lab/scope-bindings"
+                            className="mb-6 ml-4 inline-block text-sm text-red-700 underline"
+                        >
+                            🧪 Laboratuvar
+                        </Link>
+                    )}
                 </Link>
                 <ul className="flex flex-col gap-4">
                     {books.map((book) => (
