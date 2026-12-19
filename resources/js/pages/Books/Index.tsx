@@ -15,17 +15,16 @@ export default function Index({ books }: { books: Book[] }) {
                         {flash.toast}
                     </p>
                 )}
-                <Link href="/books/create" className="mb-6 inline-block underline">
-                    + Kitap ekle{' '}
+                <div className="mb-6 flex items-center gap-4">
+                    <Link href="/books/create" className="underline">
+                        + Kitap ekle
+                    </Link>
                     {import.meta.env.DEV && (
-                        <Link
-                            href="/lab/scope-bindings"
-                            className="mb-6 ml-4 inline-block text-sm text-red-700 underline"
-                        >
+                        <Link href="/lab/scope-bindings" className="text-sm text-red-700 underline">
                             🧪 Laboratuvar
                         </Link>
                     )}
-                </Link>
+                </div>
                 <ul className="flex flex-col gap-4">
                     {books.map((book) => (
                         <li key={book.id} className="rounded-lg border border-black/10 p-4">

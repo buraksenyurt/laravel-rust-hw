@@ -1,10 +1,8 @@
-use crate::models::Quote;
+use crate::models::{Book, Quote};
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
-
-use crate::models::Book;
 
 #[laravel::input(fills = Book)]
 #[validate(anyone)]
