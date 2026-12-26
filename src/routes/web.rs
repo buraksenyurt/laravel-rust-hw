@@ -1,4 +1,3 @@
-use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
 use crate::http::handlers::{books, quotes, welcome};
@@ -15,7 +14,5 @@ pub fn routes(route: &mut Router) {
         .delete("books/{book}/quotes/{quote}", quotes::destroy)
         .scope_bindings();
 
-    route
-        .fallback(async || laravel::abort(404))
-        .without_middleware::<PreventRequestForgery>();
+    route.fallback(async || laravel::abort(404));
 }
