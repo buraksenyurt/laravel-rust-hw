@@ -1425,4 +1425,10 @@ Bu noktada durup bir toparlama yapmak isterim. "Okurun Seyir Defteri" küçük b
 
 Laravel for Rust'ın dikkat çekici olup henüz dokunmadığım özellikleri de var. Kuyruk işleri *(queues)*, günlere yayılabilen kalıcı workflow'lar, `task::try_join!` ile eşzamanlı işler, kimlik doğrulama ve policy'ler bunların başında geliyor. Belki bir sonraki bölümün konusu olabilirler.
 
+> Şu an itibariyle yeni özellikler eklemek veya değişiklikler yapmak için agent kullanacağım.
+
 ---
+
+## Değişiklik Günlüğü
+
+Projede yapılan değişikliklerin tarih sırasıyla özetini, Laravel for Rust sürüm geçişleri de dahil olmak üzere [CHANGELOG.md](CHANGELOG.md) dosyasında bulabilirsiniz.
