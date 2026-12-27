@@ -26,7 +26,13 @@ impl TranscribeDictation {
                 "Bu sahte bir çeviri. OPENAI_API_KEY eklenip DICTATION_FAKE=false yapıldığında burada sesli notun metni olacak.",
             )
         } else {
-            ai::transcribe(Attachment::from_storage(path.as_str()))
+            // Diskteki dosyanın uzantısı (.webm) içerik türünü `video/webm` olarak tahmin ettiriyor.
+            // OpenAI'ye bunun bir ses kaydı olduğunu açıkça söylüyoruz.
+            let audio = Attachment::from_storage(path.as_str())
+                .name("dictation.webm")
+                .content_type("audio/webm");
+
+            ai::transcribe(audio)
                 .language("tr")
                 .timeout(60.seconds())
                 .await?
