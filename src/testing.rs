@@ -24,6 +24,8 @@ pub fn configure() -> ApplicationBuilder {
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
+            ("DICTATION_FAKE", "false"),
+            ("OPENAI_API_KEY", ""),
         ])
         .refresh_database()
 }
