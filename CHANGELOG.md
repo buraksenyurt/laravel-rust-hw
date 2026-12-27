@@ -4,6 +4,22 @@ Okurun Seyir Defteri üzerinde yapılan çalışmaların tarih sırasıyla özet
 
 Biçim olarak [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) yaklaşımını takip ediyorum.
 
+## 2026-12-27 · Sesli alıntı
+
+### Eklendi
+
+- Kitap sayfasına en fazla 30 saniyelik ses kaydı alan bir mikrofon düğmesi eklendi.
+- Kayıtlar `dictations` tablosunda tutuluyor ve `TranscribeDictation` job'u ile OpenAI Whisper (`whisper-1`) üzerinden metne çevriliyor. Çeviri bitince ses dosyası siliniyor.
+- Çeviri bitince Reverb üzerinden yayınlanan `DictationProcessed` olayı, hangi sayfada olunursa olsun bir bildirim gösteriyor. Bildirimdeki bağlantı kitap sayfasını açıyor ve metin alıntı kutusuna taslak olarak yerleşiyor.
+- API anahtarı olmadan denemek için `DICTATION_FAKE` ayarı eklendi.
+- Yükleme, kuyruk, çeviri, taslak ve temizlik akışını kapsayan testler eklendi.
+
+### Düzeltildi
+
+- Kitap sayfası çevrilen metni `draft` prop'u olarak almıyordu.
+- Alıntı kaydedildikten sonra `resetOnSuccess` metin kutusunu taslak metniyle yeniden dolduruyordu. Form artık taslak değişince yeniden oluşturuluyor.
+- Kayıtlar OpenAI'ye `video/webm` içerik türüyle gidiyordu ve "Invalid file format" hatası alınıyordu. Artık `audio/webm` olarak gönderiliyor.
+
 ## 2026-12-26 · Laravel for Rust 0.6.0'a geçiş
 
 ### Değişti

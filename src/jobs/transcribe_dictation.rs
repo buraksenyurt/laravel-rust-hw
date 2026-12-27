@@ -32,11 +32,7 @@ impl TranscribeDictation {
                 .name("dictation.webm")
                 .content_type("audio/webm");
 
-            ai::transcribe(audio)
-                .language("tr")
-                .timeout(60.seconds())
-                .await?
-                .text
+            ai::transcribe(audio).language("tr").timeout(60.seconds()).await?.text
         };
 
         storage::delete(&path).await?;

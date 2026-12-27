@@ -1427,6 +1427,37 @@ Laravel for Rust'ın dikkat çekici olup henüz dokunmadığım özellikleri de 
 
 > Şu an itibariyle yeni özellikler eklemek veya değişiklikler yapmak için agent kullanacağım.
 
+## Sesli Giriş
+
+Kitaplarda altınız çizdiğim satırları bu program üzerinden veritabanına almak için metin kutusunu doldurmam gerekiyor. Macera olsun diye araya mikrofon eklemek istedim. Bas konuş düğmesine basınca sesi local storage'a kaydediyor ve ardından işlenip metne çevrilmek üzere OpenAI'ın whisper servisine gönderiliyor. İşlem bitince bir toast bildirimi ile bana haber geliyor. Linke basınca da metin kutusunda çevrilmiş ifadeyi görebiliyorum. Varsa harf hatası vs düzeltip kayıt ediyorum. Bu kurgunun mimarisi kabaca aşağıdaki gibi.
+
+![Laravel hello 33](./docs/images/laravel_hello_33.png)
+
+Diyelim ki Oğuz Atay'ın Tutunamayanlar kitabından altını çizdiğim bir cümleyi deftere geçirmek istiyorum. Kitabın sayfasını açıp mikrofon düğmesine basıyorum. Bu andan itibaren cümlenin üç ayrı süreçten ve bir dış servisten geçecek yolculuğu başlıyor.
+
+Tarayıcıda her şey bellekte. Düğmeye bastığımda tarayıcının MediaRecorder API'si mikrofonu açar ve sesi küçük parçalar halinde belleğe toplar. Burada hiçbir şey diske yazılmaz. Kayıt bir **Blob *(Binary Large Object)*** olarak sadece sayfa açıkken yaşar. Ben durdur düğmesine basınca ya da 30 saniye dolunca kayıt kapanır ve parçalar tek bir WebM dosyasına dönüşür *(30 saniye sınırını sayaç değil, ayrı bir zamanlayıcı uyguluyor)* Peki ya sonrasında ne oluyor. Resimdeki oklarda yer alan numaralara göre akışı aşağıdaki gibi özetleyebiliriz:
+
+- **(1)** Kayıt sunucuya gider. Dosya, POST metodu ile `/books/{book}/dictations` adresine gönderilir. Karşılayan `dictations::store handler` dır ama öncesinde bir doğrulama devreye girer. StoreDictation tipi dosyanın gerçekten bir ses kaydı olup olmadığını adına değil, ilk baytlarına bakarak kontrol eder. 2 MB'tan büyük ya da ses türünden olmayan bir dosya handler'a hiç ulaşmaz.
+- **(2a, 2b)** Handler elindeki işi bölüştürür. Burada handler'ın işi aslında çok kısa sürüyor. Ses dosyasını `private/dictations` klasörüne yazıyor (2a) ve veritabanında dictations tablosuna "bekliyor" durumunda bir satır açıyor ve TranscribeDictation işini jobs tablosuna bırakıyor (2b). Sonrasında "Kaydın alındı, metne çevriliyor" diyerek beni kitap sayfasına geri gönderiyor. Bu sırada beklemek zorunda değilim sitede farklı sayfalarda gezebilirim.
+- **(3)** Arka planda biri işi devralır. laravel dev ile birlikte çalışan kuyruk işçisi *(queue worker)* jobs tablosunu dinler ve yeni işi alır. İşe kaydın kendisi değil sadece dictations satırının kimliği yazılmıştı. İşçi, satırı veritabanından yeniden yükler ve kaldığı yerden devam eder.
+- **(4, 4a)** Ses metne dönüşür. İş, ses dosyasını diskten okur (4a) ve OpenAI'ın Whisper servisine Türkçe olduğunu da söyleyerek gönderir (4). *(Burada küçük bir pürüz de yaşadım. Dosya video/webm olarak gidince OpenAI "geçersiz biçim" dedi. Dosyanın bir ses kaydı olduğunu audio/webm diye açıkça belirtince sorun çözüldü.)*
+- **(4b)** Metin kalıcı hale gelir. Çevrilen metin dictations satırına yazılır ve durum "tamamlandı" olarak işaretlenir (4b). Artık ses dosyasına ihtiyaç kalmadığı için iş onu diskten siler (yine 4a). Bir şeyler ters giderse iş bir kez daha denenir. O da başarısız olursa failed metodu dosyayı temizler ve satırı "hata" olarak işaretler.
+- **(5, 6)** Haber tez yayılır :D İş son olarak DictationProcessed olayını tetikler (5). Olayın yayınlanması da ayrı bir iş olarak kuyruğa girer. Yayınlamayı üstlenen iş söz konusu olayı, ayrı bir terminalde `laravel reverb:start` ile çalıştırdığım Reverb sunucusuna iletir (6).
+- **(7)** Bildirim tarayıcıya ulaşır. Reverb olayı WebSocket üzerinden tarayıcıya aktarır. Sayfaların hepsini saran AppLayout içindeki Echo bu olayı yakalar ve sağ altta "sesli notun hazır" bildirimini gösterir. O sırada kitap listesindeysem ya da laboratuvar sayfasında geziniyorsam bile bildirim gelir. Bunun sebebi AppLayout'un kalıcı bir layout olarak tasarlanmış olmasıdır. Sayfalar arasında geçerken yeniden oluşturulmaz, WebSocket bağlantısı da kopmaz.
+- **(8)** Döngü tamamlanır. Bildirimdeki "Alıntıya git" bağlantısına basınca sunucuya yeni bir istek gider. `books::show` handler'ı kitabın son tamamlanmış taslağını veritabanından okur, sayfaya gönderir ve metin, alıntı kutusuna yerleşmiş olarak karşımıza çıkar. Whisper'ın kaçırdığı bir harf varsa düzeltirim, sayfa numarasını yazarım ve Alıntıyı ekle düğmesi ile kayıt ederim. `quotes::store` alıntıyı kaydeder ve kullanılan taslağı siler.
+
+Kısacası mikrofona söylediğim bir cümle, deftere girene kadar tarayıcının belleğinden, Laravel'in diskinden ve veritabanından, bir kuyruk işçisinden, OpenAI'dan ve bir WebSocket sunucusundan geçiyor. Bu kadar parçanın birbirine bu kadar az kodla bağlanabilmesi, Laravel'in kuyruk, depolama, AI SDK ve broadcasting yeteneklerini hazır getirmesi sayesinde oluyor diyebiliriz.
+
+Tabii örneği denemek için iki terminal açmak gerekiyor. Bir tanesinde normal `laravel dev` ile laravel ortamını ayağa kaldıracağız. Diğer terminalde ise `laravel reverb:start` komutunu çalıştırarak Reverb WebSocket sunucusunu başlatmamız gerekiyor. İşte çalışma zamanından birkaç görüntü.
+
+![laravel hello 34](./docs/images/laravel_hello_34.png)
+
+![laravel hello 35](./docs/images/laravel_hello_35.png)
+
+![laravel hello 36](./docs/images/laravel_hello_36.png)
+
+![laravel hello 37](./docs/images/laravel_hello_37.png)
+
 ---
 
 ## Değişiklik Günlüğü
