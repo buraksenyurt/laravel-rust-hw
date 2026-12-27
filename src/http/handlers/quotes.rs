@@ -3,7 +3,7 @@ use laravel::model::create;
 use laravel::prelude::*;
 
 use crate::http::handlers::books;
-use crate::models::{Book, Quote};
+use crate::models::{Book, Dictation, Quote};
 
 #[laravel::input(fills = Quote)]
 #[validate(anyone)]
@@ -27,6 +27,12 @@ pub async fn store(book: Book, Valid(form): Valid<StoreQuote>) -> laravel::Resul
     create!(book.quotes() { ..form }).await?;
 
     inertia::flash("toast", "Alıntı deftere işlendi.")?;
+
+    Dictation::query()
+        .filter(Dictation::book_id.eq(book.id))
+        .filter(Dictation::status.eq("done"))
+        .delete()
+        .await?;
 
     Ok(redirect!(books::show, &book))
 }

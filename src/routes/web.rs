@@ -1,6 +1,6 @@
 use laravel::prelude::*;
 
-use crate::http::handlers::{books, quotes, welcome};
+use crate::http::handlers::{books, dictations, quotes, welcome};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -13,6 +13,7 @@ pub fn routes(route: &mut Router) {
     route
         .delete("books/{book}/quotes/{quote}", quotes::destroy)
         .scope_bindings();
+    route.post("books/{book}/dictations", dictations::store);
 
     route.fallback(async || laravel::abort(404));
 }
