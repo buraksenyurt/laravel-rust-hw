@@ -1458,6 +1458,14 @@ Tabii örneği denemek için iki terminal açmak gerekiyor. Bir tanesinde normal
 
 ![laravel hello 37](./docs/images/laravel_hello_37.png)
 
+## Reverb Hakkında
+
+Örnekte geçen **Reverb**, Laravel'in kendi WebSocket sunucusudur. Hani "sesli notun hazır" bildirimi var ya. İşte onu tarayıcıya atan parça olarak düşünebiliriz. Normalde HTTP iletişiminde konuşmayı tarayıcı taraf *(istemci diyelim)* başlatır. Sunucuya istek atılır ve cevabı alınır. Şu anki senaryoda ise tarayıcımız açılışta Reverb'e kalıcı bir WebSocket bağlantısı kurar. Sunucu tarafında bir olay gerçekleştiğinde Reverb bu açık bağlantıdan mesajı anında tarayıcıya gönderir.
+
+Reverb'ün Pusher isimli bir ticari servis protokolü ile uyumlu olduğu söyleniyor. Denemedim ama ticari bir protokol ise iyidir herhalde :D
+
+Diğer yandan bizim örneğimizde dikkat etmemiz gereken bir durum söz konusu. Örnekte kullandığımız dictations handler' ı public bir kanal kullanıyor. Bunun dışında private ve presence kanallar da mevcut. Ben bu uygulamayı bir hello world olarak ele alsam da aslında kendi makinemde gerçekten de sesli notları kolayca alıntı olarak kaydedebilmek için de kullanmayı düşünüyorum. Ancak projeyi bu haliyle yayınlasam, herkes bu kanala erişebilir ve sesli notları görebilir. Bu yüzden gerçek bir uygulamada private veya presence kanallarını kullanmak daha güvenli olacaktır. İlerleyen zamanlarda bu denemeyi farklı bir repoda daha gerçekçi bir çözüm haline getirip üyelerin kendi private kanalları üzerinden çalışmasını sağlayacak bir yapı kurmayı da istiyorum.
+
 ---
 
 ## Değişiklik Günlüğü
