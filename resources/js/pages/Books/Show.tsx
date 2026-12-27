@@ -1,7 +1,10 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import type { Book } from '@/types/models';
+import AppLayout from '@/layouts/AppLayout';
+import type { ReactNode } from 'react';
+import DictationButton from '@/components/DictationButton';
+import type { Book, Dictation } from '@/types/models';
 
-export default function Show({ book }: { book: Book }) {
+export default function Show({ book, draft }: { book: Book; draft: Dictation | null }) {
     const { flash } = usePage();
 
     return (
@@ -33,6 +36,7 @@ export default function Show({ book }: { book: Book }) {
                     <h2 className="mb-4 text-xl font-semibold">Alıntılar</h2>
 
                     <Form
+                        key={draft?.id ?? 'empty'}
                         action={`/books/${book.id}/quotes`}
                         method="post"
                         resetOnSuccess
@@ -40,12 +44,23 @@ export default function Show({ book }: { book: Book }) {
                     >
                         {({ errors, processing }) => (
                             <>
-                                <textarea
-                                    name="body"
-                                    rows={3}
-                                    placeholder="Satır arasından..."
-                                    className="rounded border p-2"
-                                />
+                                <div className="flex items-start gap-3">
+                                    <textarea
+                                        name="body"
+                                        rows={3}
+                                        defaultValue={draft?.text ?? ''}
+                                        placeholder="Satır arasından..."
+                                        className="flex-1 rounded border p-2"
+                                    />
+                                    <DictationButton bookId={book.id} />
+                                </div>
+
+                                {draft && (
+                                    <p className="mb-2 text-sm text-gray-600">
+                                        🎙️ Sesli notun alıntı kutusuna yerleştirildi. Gözden geçirip kaydedebilirsin.
+                                    </p>
+                                )}
+
                                 {errors.body && <span className="text-sm text-red-600">{errors.body}</span>}
 
                                 <input
@@ -91,3 +106,5 @@ export default function Show({ book }: { book: Book }) {
         </>
     );
 }
+
+Show.layout = (page: ReactNode) => <AppLayout>{page}</AppLayout>;

@@ -1,3 +1,5 @@
+import AppLayout from '@/layouts/AppLayout';
+import type { ReactNode } from 'react';
 import { Form, Head, Link } from '@inertiajs/react';
 
 export default function Create() {
@@ -55,3 +57,5 @@ export default function Create() {
         </>
     );
 }
+
+Create.layout = (page: ReactNode) => <AppLayout>{page}</AppLayout>;

@@ -14,3 +14,10 @@ export type Book = {
     quotes?: Quote[];
     quotes_count?: number;
 };
+
+export type Dictation = {
+    id: number;
+    book_id: number;
+    status: 'pending' | 'done' | 'failed';
+    text: string | null;
+};

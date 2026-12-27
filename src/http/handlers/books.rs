@@ -1,4 +1,4 @@
-use crate::models::{Book, Quote};
+use crate::models::{Book, Dictation, Quote};
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
@@ -47,7 +47,15 @@ pub async fn show(mut book: Book) -> laravel::Result<Page> {
     book.load(Book::quotes.query(|quotes| quotes.order_by(Quote::created_at.desc())))
         .await?;
 
-    Ok(inertia::render("Books/Show", props! { book }))
+    // Bu kitap için metne çevrilmiş, henüz alıntıya dönüştürülmemiş son sesli not
+    let draft = Dictation::query()
+        .filter(Dictation::book_id.eq(book.id))
+        .filter(Dictation::status.eq("done"))
+        .order_by(Dictation::updated_at.desc())
+        .first()
+        .await?;
+
+    Ok(inertia::render("Books/Show", props! { book, draft }))
 }
 
 pub async fn create() -> Page {

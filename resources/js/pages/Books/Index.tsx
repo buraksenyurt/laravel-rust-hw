@@ -1,5 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import type { Book } from '@/types/models';
+import AppLayout from '@/layouts/AppLayout';
+import type { ReactNode } from 'react';
 
 export default function Index({ books }: { books: Book[] }) {
     const { props, flash } = usePage<{ name: string }>();
@@ -43,3 +45,5 @@ export default function Index({ books }: { books: Book[] }) {
         </>
     );
 }
+
+Index.layout = (page: ReactNode) => <AppLayout>{page}</AppLayout>;

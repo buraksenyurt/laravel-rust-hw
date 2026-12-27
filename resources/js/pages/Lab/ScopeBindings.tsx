@@ -1,7 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { Book } from '@/types/models';
+import AppLayout from '@/layouts/AppLayout';
 
 type Result = {
     outcome: 'blocked' | 'deleted' | 'unexpected';
@@ -165,3 +166,5 @@ export default function ScopeBindings({ books }: { books: Book[] }) {
         </>
     );
 }
+
+ScopeBindings.layout = (page: ReactNode) => <AppLayout>{page}</AppLayout>;
