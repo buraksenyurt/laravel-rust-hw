@@ -1,5 +1,5 @@
 use app::http::handlers::books;
-use app::models::Book;
+use app::models::{Book, Quote};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::civil;
@@ -25,21 +25,9 @@ async fn a_quote_is_stored_under_its_book(app: Application) -> laravel::Result<(
 
 #[laravel::test]
 async fn a_quote_cannot_be_deleted_through_another_book(app: Application) -> laravel::Result<()> {
-    let first = create!(Book {
-        title: "İnce Memed",
-        author: "Yaşar Kemal",
-        discussed_on: civil::date(2026, 11, 14),
-    })
-    .await?;
-
-    let second = create!(Book {
-        title: "Kürk Mantolu Madonna",
-        author: "Sabahattin Ali",
-        discussed_on: civil::date(2026, 10, 10),
-    })
-    .await?;
-
-    let quote = create!(first.quotes() { body: "Çukurova'nın sıcağı..." }).await?;
+    let first = Book::factory().create().await?;
+    let second = Book::factory().create().await?;
+    let quote = Quote::factory().for_(Quote::book, &first).create().await?;
 
     app.delete(format!("/books/{}/quotes/{}", second.id, quote.id))
         .await

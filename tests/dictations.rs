@@ -6,17 +6,11 @@ use laravel::model::create;
 use laravel::queue;
 use laravel::storage;
 use laravel::testing::prelude::*;
-use laravel::time::civil;
 
 const TRANSCRIPT: &str = "Hayatı anlamak için yaşamak gerekir.";
 
 async fn sample_book() -> laravel::Result<Book> {
-    create!(Book {
-        title: "Tutunamayanlar",
-        author: "Oğuz Atay",
-        discussed_on: civil::date(2026, 9, 12),
-    })
-    .await
+    Book::factory().create().await
 }
 
 fn recording() -> Attachment {
@@ -117,6 +111,27 @@ async fn files_that_are_not_audio_are_rejected(app: Application) -> laravel::Res
 
     queue.assert_nothing_pushed();
     assert_eq!(book.dictations().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn saving_a_quote_keeps_pending_dictations(app: Application) -> laravel::Result<()> {
+    let book = sample_book().await?;
+    Dictation::factory()
+        .done()
+        .for_(Dictation::book, &book)
+        .create()
+        .await?;
+    Dictation::factory().for_(Dictation::book, &book).create().await?;
+
+    app.post(format!("/books/{}/quotes", book.id))
+        .form([("body", TRANSCRIPT)])
+        .await
+        .assert_redirect();
+
+    let remaining = dictation_of(&book).await?;
+    assert_eq!(remaining.status, "pending");
 
     Ok(())
 }

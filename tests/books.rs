@@ -1,8 +1,7 @@
 use app::http::handlers::books;
-use app::models::Book;
+use app::models::{Book, Quote};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::time::civil;
 
 #[laravel::test]
 async fn storing_a_book_redirects_to_its_page(app: Application) -> laravel::Result<()> {
@@ -27,12 +26,7 @@ async fn storing_a_book_redirects_to_its_page(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn a_book_page_shows_the_bound_book(app: Application) -> laravel::Result<()> {
-    let book = create!(Book {
-        title: "Tutunamayanlar",
-        author: "Oğuz Atay",
-        discussed_on: civil::date(2026, 9, 12),
-    })
-    .await?;
+    let book = create!(Book::factory() { title: "Tutunamayanlar" }).await?;
 
     app.get(format!("/books/{}", book.id))
         .await
@@ -47,4 +41,20 @@ async fn a_book_page_shows_the_bound_book(app: Application) -> laravel::Result<(
 async fn unknown_or_malformed_book_ids_return_404(app: Application) {
     app.get("/books/999999").await.assert_not_found();
     app.get("/books/abc").await.assert_not_found();
+}
+
+#[laravel::test]
+async fn the_book_list_counts_quotes(app: Application) -> laravel::Result<()> {
+    Book::factory()
+        .has(Book::quotes, Quote::factory().count(3))
+        .create()
+        .await?;
+
+    app.get("/books")
+        .await
+        .assert_inertia()
+        .component("Books/Index")
+        .equals("books.0.quotes_count", 3);
+
+    Ok(())
 }
