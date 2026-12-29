@@ -1,5 +1,8 @@
 mod books;
 pub use books::books;
+mod demo;
+pub use demo::demo;
+
 use laravel::db::seeder;
 use laravel::model::create;
 
@@ -14,6 +17,8 @@ pub async fn database() -> laravel::Result<()> {
         email: "can.cey.rambo@example.com",
     })
     .await?;
+
+    books().await?;
 
     Ok(())
 }
