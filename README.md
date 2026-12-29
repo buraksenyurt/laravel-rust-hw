@@ -1466,6 +1466,146 @@ Reverb'ün Pusher isimli bir ticari servis protokolü ile uyumlu olduğu söylen
 
 Diğer yandan bizim örneğimizde dikkat etmemiz gereken bir durum söz konusu. Örnekte kullandığımız dictations handler' ı public bir kanal kullanıyor. Bunun dışında private ve presence kanallar da mevcut. Ben bu uygulamayı bir hello world olarak ele alsam da aslında kendi makinemde gerçekten de sesli notları kolayca alıntı olarak kaydedebilmek için de kullanmayı düşünüyorum. Ancak projeyi bu haliyle yayınlasam, herkes bu kanala erişebilir ve sesli notları görebilir. Bu yüzden gerçek bir uygulamada private veya presence kanallarını kullanmak daha güvenli olacaktır. İlerleyen zamanlarda bu denemeyi farklı bir repoda daha gerçekçi bir çözüm haline getirip üyelerin kendi private kanalları üzerinden çalışmasını sağlayacak bir yapı kurmayı da istiyorum.
 
+## Testler ve Demo Veriler için Factory Kullanımı
+
+Model factory nesnelerini kullanarak birim testlerde tekrar eden veya demo amaçlı olarak kullanacağımız veri setlerinin üretimini kolaylaştırmak mümkün. Laravel kültürünün "test yazmak zahmetli olmasın" gibi bir anlayışı varsa tam da buna işaret ediyor diyebilirim. Örneğin aşağıdaki gibi basit bir komutu kullanıp;
+
+```rust
+Book::factory()
+    .count(3)
+    .has(Book::quotes, Quote::factory().count(2))
+    .create()
+```
+
+Üç kitabı ilişkili alıntıları ile birlikte oluşturmak mümkün hale geliyor. Tabii burada veriler lorem ipsum tarzında oluşuyor ancak birim testlerde içerik önemli değil, yapının doğru çalışması yeterli. Bu amaçla uygulamaya yeni kod parçaları eklendi. Örneğin kitaplar için kullanılacak factory nesnesi aşağıdaki gibi tasarlanabiliyor.
+
+```rust
+#[factory(Book)]
+pub struct BookFactory;
+
+impl BookFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Book> {
+        create!(Book {
+            title: fake.words(3),
+            author: fake.name(),
+            discussed_on: fake.past_date(365.days()),
+        })
+    }
+
+    pub fn with_notes(self) -> Self {
+        self.state(|book, fake| book.notes(fake.paragraph()))
+    }
+}
+```
+
+Hatta örnek uygulamamızda kitapların alıntıları da tutuluyor. Dolayısıyla alıntılar için de bir factory nesnesi oluşturabiliriz ve hatta içinde `Book::factory` yi de kullanabiliriz.
+
+```rust
+#[factory(Quote)]
+pub struct QuoteFactory;
+
+impl QuoteFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Quote> {
+        create!(Quote {
+            book: Book::factory(),
+            body: fake.sentence(),
+            page: fake.number(1..=400_i64),
+        })
+    }
+}
+```
+
+Dikkat edileceği üzere book alanı `Book::factory()` kullanılarak oluşturuluyor. Bu sayede her alıntı için ilişkili bir kitap otomatik olarak yaratılıyor ve test verisi olarak kullanılabiliyor. Buna göre birim testlerde tekrarlı kod blokları azalacak, daha da sadeleşecek ve test verisi yönetimi kolaylaşacak. Etkiyi görmek için kitaplar için yeni bir birim testi aşağıdaki gibi ekleyebiliriz.
+
+```rust
+#[laravel::test]
+async fn the_book_list_counts_quotes(app: Application) -> laravel::Result<()> {
+    Book::factory()
+        .has(Book::quotes, Quote::factory().count(3))
+        .create()
+        .await?;
+
+    app.get("/books")
+        .await
+        .assert_inertia()
+        .component("Books/Index")
+        .equals("books.0.quotes_count", 3);
+
+    Ok(())
+}
+```
+
+Bu test, kitapların listelendiği sayfada her kitabın alıntı sayısının doğru şekilde gösterilip gösterilmediğini kontrol ediyor. `Book::factory().has(Book::quotes, Quote::factory().count(3))` ifadesi ile her kitap için 3 alıntı oluşturuluyor ve ardından `/books` endpoint'ine yapılan istek sonucunda bu sayının doğru şekilde dönüp dönmediği doğrulanıyor.
+
+Bir diğer avantajımız da bu factory nesnelerini kullanarak seed verisi oluşturabilmek. Demolarda neyin nasıl çalıştığını görmek için veriye ihtiyaç duyduğumuzda pekala işe yarayacaktır. Örneğimizde default olarak kullandığımız bir seed veri yapısı var. Ekstradan demolar için de bir tane ekleyelim. Bunun için `database/seeders` klasöründe `demo.rs` dosyasını ekledim.
+
+```rust
+use laravel::db::seeder;
+use laravel::model::Faker;
+
+use crate::models::{Book, Quote};
+
+#[seeder(without_events)]
+pub async fn demo() -> laravel::Result<()> {
+    Faker::seed(42);
+
+    Book::factory()
+        .with_notes()
+        .count(12)
+        .has(Book::quotes, Quote::factory().count(4))
+        .create()
+        .await?;
+
+    Ok(())
+}
+```
+
+Neler yapıyor dersek:
+
+- Faker seed'i ile rastgele veri üretimi için sabit bir başlangıç değeri belirleniyor.
+- 12 adet kitap oluşturuluyor ve her kitap için notlar ekleniyor.
+- Her kitap için 4 adet alıntı oluşturuluyor.
+- Oluşturulan kitaplar ve alıntılar veritabanına kaydediliyor.
+
+Uygulamayı bu demo verisi ile başlatmak için aşağıdaki komutu kullanmalıyız.
+
+```bash
+laravel db:seed demo
+```
+
+![laravel hello 38](./docs/images/laravel_hello_38.png)
+
+Ardından yine `laravel dev` ile uygulamayı başlatıp içeriğini kontrol edebiliriz. Tabii testleri de mutlaka koşturalım derim.
+
+![laravel hello 39](./docs/images/laravel_hello_39.png)
+
+Eyvahlar olsun. Önceden eklediklerim arasında bir sürü lorem ipsum verisi eklendi :D Panik yapmaya gerek yok. Aşağıdaki komut ile tekrardan veriyi sıfırlayabiliriz. Ama tabii sonradan eklenen veriler kaybolacaktır. İşte komut;
+
+```bash
+laravel migrate:fresh --seed
+```
+
+![laravel hello 40](./docs/images/laravel_hello_40.png)
+
+Tabii ben ilk etaptaki demo kitap bilgilerinin de eklendiğini düşünürken birde ne göreyim! `database/seeders/books.rs` içindeki kitap bilgileri de hiç eklenmemiş. Ortada tertemiz tablolar var. Aslında bu son derece doğal zira varsayılan olarak çalışan seed fonksiyonu sadece `database/seeders/mod.rs` içeriğini kullanıyor. Orayı aşağıdaki gibi değiştirip kitapları da ekleyebiliriz.
+
+```rust
+#[seeder(default, without_events)]
+pub async fn database() -> laravel::Result<()> {
+    // User::factory().count(10).create().await?;
+
+    create!(User::factory() {
+        name: "Can Cey Rambo",
+        email: "can.cey.rambo@example.com",
+    })
+    .await?;
+
+    books().await?; // Yani bu satırı eklemek gerekiyordu
+
+    Ok(())
+}
+```
+
 ---
 
 ## Değişiklik Günlüğü

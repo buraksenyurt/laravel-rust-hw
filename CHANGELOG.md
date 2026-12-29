@@ -4,6 +4,22 @@ Okurun Seyir Defteri üzerinde yapılan çalışmaların tarih sırasıyla özet
 
 Biçim olarak [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/) yaklaşımını takip ediyorum.
 
+## 2026-12-29 · Model factory'leri
+
+### Eklendi
+
+- `Book`, `Quote` ve `Dictation` modelleri için factory'ler eklendi. `BookFactory` isteğe bağlı not ekleyen bir `with_notes()` durumu sunuyor. `QuoteFactory` ve `DictationFactory` ise ebeveyn kitabı kendileri üretiyor. `DictationFactory` içindeki `done()` ve `failed()` durumları, kuyruk işçisinin bıraktığı son hali taklit ediyor *(ae6983f)*.
+- Kitap listesindeki alıntı sayısını (`quotes_count`) ve alıntı kaydedilince bekleyen diktelerin silinmediğini doğrulayan iki yeni test eklendi *(25bae5c)*.
+- Factory'lerle 12 kitap ve 48 alıntı üreten `demo` seeder'ı eklendi. `Faker::seed(42)` sayesinde her çalıştırmada aynı veriler oluşuyor. Seeder varsayılan seeder'a bağlı değil, `laravel db:seed demo` ile ayrıca çalıştırılıyor *(62ac1af)*.
+
+### Değişti
+
+- Testlerdeki tekrarlanan `create!(Book { ... })` blokları `Book::factory()` çağrılarıyla değiştirildi. Testler artık sadece önemsedikleri sütunları açıkça yazıyor *(25bae5c)*.
+
+### Düzeltildi
+
+- Varsayılan `database` seeder'ı `books` seeder'ını çağırmıyordu. Bu yüzden `laravel migrate:fresh --seed` komutu sadece kullanıcıyı oluşturuyor, örnek kitapları eklemiyordu *(62ac1af)*.
+
 ## 2026-12-27 · Sesli alıntı
 
 ### Eklendi
