@@ -1,4 +1,4 @@
-use laravel::model::{BelongsTo, model};
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::models::Book;
@@ -14,4 +14,17 @@ pub struct Quote {
 
     #[belongs_to]
     pub book: BelongsTo<Book>,
+}
+
+#[factory(Quote)]
+pub struct QuoteFactory;
+
+impl QuoteFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Quote> {
+        create!(Quote {
+            book: Book::factory(),
+            body: fake.sentence(),
+            page: fake.number(1..=400_i64),
+        })
+    }
 }
